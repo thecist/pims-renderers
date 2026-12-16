@@ -1,0 +1,6 @@
+*
+!table/
+!table/*.js
+!table/*.html
+!table/*.css
+table/*.test.js

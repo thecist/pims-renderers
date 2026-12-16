@@ -1,0 +1,21 @@
+{
+  "name": "pims-renderers",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node table/serve.js",
+    "renderer": "node table/serve.js",
+    "playground:build": "node playground/build.mjs",
+    "test": "node --test table/*.test.js playground/tests/*.test.mjs"
+  },
+  "devDependencies": {
+    "@jitl/quickjs-wasmfile-release-sync": "0.32.0",
+    "@jitl/quickjs-ffi-types": "0.32.0",
+    "quickjs-emscripten-core": "0.32.0",
+    "playwright": "1.66.0"
+  }
+}

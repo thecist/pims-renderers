@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-@@HASH@@' 'wasm-unsafe-eval'; worker-src blob:; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Type playground · PIMS</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%236248df'/%3E%3Cpath fill='white' d='M4 12 16 5l12 7-12 7z M4 19l4-2.3 8 4.6 8-4.6 4 2.3-12 7z'/%3E%3C/svg%3E">
+<style>@@STYLE@@</style>
+</head>
+<body>
+<header class="top">
+  <button class="square mobile" data-action="menu" aria-label="Browse types" id="toggle-menu"><i data-icon="menu"></i></button>
+  <div class="wordmark"><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><path fill="#352596" d="M1 22 16 14l15 8-15 8Z"/><path fill="#9b88ff" d="M1 16 16 8l15 8-15 8Z"/><path fill="#6648eb" d="M1 10 16 2l15 8-15 8Z"/></svg>PIMS</div>
+  <span class="slash">/</span><div class="surfaces"><button id="typesTab" data-lab="types">Type playground</button><button id="labTab" data-lab="open">Collaboration</button></div>
+  <span class="spacer"></span>
+  <span id="status" class="status"><span></span>Loading engine</span>
+  <button class="square" data-action="help" title="About the playground" aria-label="Help"><i data-icon="help"></i></button>
+  <button class="btn export" data-action="bindings"><i data-icon="download"></i>Export<span class="desktop"> bindings</span></button>
+</header>
+<div class="layout" id="original">
+  <button id="scrim" aria-label="Close sidebar" data-action="menu"></button>
+  <aside>
+    <div class="sideblock">
+      <div class="section-label">Installed types <span id="total"></span></div>
+      <label class="search"><i data-icon="search"></i><input id="filter" aria-label="Search installed types" placeholder="Search types" autocomplete="off" type="search"><kbd>/</kbd></label>
+      <div id="catalog"></div>
+    </div>
+    <section class="past sideblock">
+      <div class="section-label">Run history <button class="square" id="clear-history" data-action="clear" title="Clear history" aria-label="Clear history"><i data-icon="trash"></i></button></div>
+      <div id="history"></div>
+    </section>
+    <button class="engine" data-action="help"><i data-icon="cpu"></i><span>QuickJS <em>WebAssembly</em></span><i data-icon="info"></i></button>
+  </aside>
+  <main>
+    <div class="content">
+      <div id="hero"></div>
+      <div class="tabrow">
+        <nav aria-label="Test mode">
+          <button data-mode="edit"><i data-icon="pencil"></i>Edit</button>
+          <button data-mode="merge"><i data-icon="merge"></i>Merge</button>
+          <button data-mode="api"><i data-icon="code"></i>API<span class="desktop"> console</span></button>
+        </nav>
+        <div class="presets">
+          <button class="subtle" id="presetsButton" data-action="examples" aria-expanded="false"><i data-icon="book"></i>Examples<i data-icon="down"></i></button>
+          <div id="examples" hidden></div>
+        </div>
+      </div>
+      <div id="workspace">
+        <section class="panel" id="editor"></section>
+        <section class="panel" id="result" aria-label="Result"></section>
+      </div>
+    </div>
+  </main>
+</div>
+<div id="lab" class="layout" hidden></div>
+<dialog id="modal" aria-labelledby="modal-title"></dialog>
+<div id="toasts" role="status" aria-live="polite"></div>
+<div id="announce" role="status" class="sr"></div>
+<noscript>This playground needs JavaScript and WebAssembly. Open the file in a browser.</noscript>
+<template id="license">@@LICENSE@@</template>
+<script type="application/octet-stream" id="receipt">@@RECEIPT@@</script>
+<script type="application/octet-stream" id="worker">@@WORKER@@</script>
+<script type="module">@@SCRIPT@@</script>
+</body>
+</html>
