@@ -23,6 +23,7 @@
           <label
             >Host address<input
               id="address"
+              value="http://127.0.0.1:8080"
               type="url"
               required
               placeholder="https://pims.example.org"
@@ -73,9 +74,20 @@
                   maxlength="160"
                   required
                   placeholder="Field name" /></label
-              ><button>Add field</button>
+              >
+              <label id="type-picker" hidden>Field type<select id="type"><option value="">Text</option></select></label>
+              <label id="options" hidden>Settings (JSON)<input id="settings" value="{}" spellcheck="false" /></label>
+              <label id="approval-label" hidden>Approval<select id="approval">
+                <option value="automatic">Review conflicts and partial merges</option>
+                <option value="manual">Always require review</option>
+                <option value="allowPartial">Allow automatic partial merges</option>
+              </select></label>
+              <label id="required-label" hidden>Required<input type="checkbox" id="required" /></label>
+              <button>Add field</button>
             </form>
+            <details id="schema-info" hidden><summary>Supported settings</summary><pre id="schema"></pre></details>
             <div class="data"><table id="grid" aria-label="Table rows"></table></div>
+            <section id="cell" hidden aria-label="Cell history and proposals"></section>
             <details id="sharing">
               <summary>Sharing</summary>
               <form id="grant-form" class="inline">
@@ -85,7 +97,11 @@
                     maxlength="255"
                     required
                     placeholder="Subject from your issuer" /></label
-                ><button>Grant read access</button>
+                ><label id="role-label" hidden>Permission<select id="role">
+                  <option value="read">Read only</option>
+                  <option value="propose">Propose changes</option>
+                  <option value="review">Review changes</option>
+                </select></label><button id="grant">Grant read access</button>
               </form>
               <ul id="grants"></ul>
             </details>
