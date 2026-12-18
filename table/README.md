@@ -62,6 +62,8 @@ The host handles type execution and authorization. This first UI takes JSON valu
 
 ## Supported editors
 
+If another revision arrives or the proposal closes while you are drafting, the editor preserves your text and offers **Use draft for a new proposal**. Nothing is submitted automatically. During delivery you can keep typing. Discard and other cell actions wait for the response.
+
 The built-in text editor and the exact signed Duration and TagSet 2.0.0 pins in [editors.js](editors.js) are recognized. All four pin components and the verified catalog entry must agree. An unfamiliar type displays a read-only placeholder. Its raw value, settings and edit panel stay hidden. An unknown optional field is omitted on row creation. A required one blocks creation. A supported sibling field remains usable.
 
 To test an independently reviewed build of these same editors, the renderer operator can set `PIMS_RENDERER_EDITORS` to a JSON array. Each element must include `editor` (`duration` or `tag-set`), `id`, `version`, `digest` and `manifestDigest` from a trusted pin. These are public settings. Do not derive them from an unfamiliar host's catalog. This setting cannot change any stored binding or host permission.

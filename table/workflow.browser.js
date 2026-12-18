@@ -97,6 +97,88 @@ test('owner workflow with independent cell and session responses', async t => {
     assert.equal(writes[1].revision,1);
   });
 
+  await t.test('REVIEW-02 a draft from a closed revision requires a deliberate new proposal', async t => {
+    const proposals = [{...receipt}];
+    const {button,input,writes,page} = await fixture(t,proposals);
+    await button('Revise locally').click();
+    await input.fill('["+8m"]');
+    proposals[0].decision = {outcome:'withdraw'};
+    await button('Refresh cell').click();
+    await page.getByText('Cell updated.',{exact:true}).waitFor();
+    assert.equal(await input.inputValue(),'["+8m"]');
+    assert.equal(await button('Queue revision').count(),0);
+    assert.deepEqual(writes,[]);
+    await button('Use draft for a new proposal').click();
+    await button('Queue revision').click();
+    await button('Submit queued revision').click();
+    await page.getByText('Revision submitted for review.',{exact:true}).waitFor();
+    assert.deepEqual(writes[0].inputs,['+8m']);
+    assert.notEqual(writes[0].proposalId,'existing');
+    assert.equal(writes[0].revision,1);
+  });
+
+  await t.test('REVIEW-02 a queued revision cannot reuse an occupied identity after refresh',async t => {
+    const proposals = [{...receipt}];
+    const {page,button,input,writes} = await fixture(t,proposals);
+    await button('Revise locally').click();
+    await input.fill('["+9m"]');
+    await button('Queue revision').click();
+    await input.fill('["+11m"]');
+    proposals[0].decision = {outcome:'superseded'};
+    proposals.push({...receipt,revision:2});
+    await button('Refresh cell').click();
+    await page.getByText('Cell updated.',{exact:true}).waitFor();
+    assert.equal(await button('Submit queued revision').count(),0);
+    assert.deepEqual(writes,[]);
+    await button('Use queue for a new proposal').click();
+    assert.deepEqual(writes,[]);
+    await button('Submit queued revision').click();
+    await page.getByText('Revision submitted for review.',{exact:true}).waitFor();
+    assert.equal(writes[0].revision,1);
+    assert.notEqual(writes[0].proposalId,'existing');
+    assert.deepEqual(writes[0].inputs,['+9m']);
+    assert.equal(await input.inputValue(),'["+11m"]');
+  });
+
+  await t.test('REVIEW-02 refresh still permits exact retries with reordered JSON keys',async t => {
+    const proposals = [{...receipt}];
+    const {page,button,input,writes} = await fixture(t,proposals);
+    await button('Revise locally').click();
+    await input.fill('["+9m"]');
+    await button('Queue revision').click();
+    proposals[0].decision = {outcome:'superseded'};
+    const request = {baseVersion:1,inputs:['+9m'],revision:2,proposalId:'existing'};
+    proposals.push({...receipt,revision:2,submission:{...receipt.submission,request}});
+    await button('Refresh cell').click();
+    await page.getByText('Cell updated.',{exact:true}).waitFor();
+    await button('Submit queued revision').click();
+    await page.getByText('Revision submitted for review.',{exact:true}).waitFor();
+    assert.deepEqual(writes,[request]);
+  });
+
+  await t.test('REVIEW-03 an in-flight submission cannot be discarded',async t => {
+    const {page,button,input,writes} = await fixture(t);
+    let release, started;
+    const pending = new Promise(resolve => { release = resolve; });
+    const received = new Promise(resolve => { started = resolve; });
+    await page.route('**/cells/D/proposals',async route => {
+      started();
+      await pending;
+      await route.fallback();
+    });
+    await input.fill('["+1m"]');
+    await button('Queue revision').click();
+    await button('Submit queued revision').click();
+    await received;
+    try {
+      assert.equal(await button('Discard queue').isEnabled(),false);
+      await input.fill('["+2m"]');
+    } finally { release(); }
+    await page.getByText('Revision submitted for review.',{exact:true}).waitFor();
+    assert.equal(writes.length,1);
+    assert.equal(await input.inputValue(),'["+2m"]');
+  });
+
   for (const action of ['submit','approve']) {
     await t.test('AUTH-03 '+action+' is acknowledged when the next read returns 401', async t => {
       const {page,button,input,writes} = await fixture(t,action==='submit' ? [] : [receipt],true);
