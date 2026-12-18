@@ -5,6 +5,8 @@ const files = new Map([
   ['/', ['index.html', 'text/html']],
   ['/app.js', ['app.js', 'text/javascript']],
   ['/editors.js', ['editors.js', 'text/javascript']],
+  ['/values.js', ['values.js', 'text/javascript']],
+  ['/controls.js', ['controls.js', 'text/javascript']],
   ['/cells.js', ['cells.js', 'text/javascript']],
   ['/cognito.js', ['cognito.js', 'text/javascript']],
   ['/style.css', ['style.css', 'text/css']]

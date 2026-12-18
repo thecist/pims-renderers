@@ -1,36 +1,44 @@
 import { editorFor, editableReleases, rowValues } from './editors.js';
-import { cellPanel, parseJSON } from './cells.js';
+import { cellPanel } from './cells.js';
+import { displayValue, fieldSettings, node, typeName, valueControl } from './controls.js';
 import { finishSignIn, signInUrl, signOutUrl } from './cognito.js';
 
 const $ = (id) => document.getElementById(id);
-const node = (tag, content) => {
-  const element = document.createElement(tag);
-  if (content !== undefined) element.textContent = content;
-  return element;
-};
 let host = '',
   token = '',
   active = null,
   generation = 0,
   expiryTimer;
 const loopback = (hostname) => ['localhost', '127.0.0.1', '[::1]'].includes(hostname);
-const panel = cellPanel($('cell'), { api, action, node, status, openTable, refreshAfterWrite,
-  supported: field => !!field.typeRef?.pin && !!editorFor(field, releases) });
-let releases = [], operatorPins = [];
+const suggestions = new WeakMap();
+const panel = cellPanel($('cell'), { api, action, node, status, openTable, refreshAfterWrite, suggestions,
+  supported: field => field.typeRef?.pin && editorFor(field, releases) });
+let releases = [], operatorPins = [], readSettings;
 function selectType() {
   const item = releases.find(p => p.manifestDigest === $('type').value);
-  for (const id of ['options', 'approval-label', 'required-label', 'schema-info']) $(id).hidden = !item;
-  $('schema').textContent = item ? JSON.stringify(item.settingsSchema, null, 2) : '';
-  $('settings').value = '{}';
+  for (const id of ['options', 'approval-label', 'required-label']) $(id).hidden = !item;
+  readSettings = fieldSettings($('options'),item?.name);
   $('required').checked = false;
 }
 $('type').onchange = selectType;
+function toggleField(open) {
+  $('add-field').hidden = !open;
+  $('new-field').setAttribute('aria-expanded',String(open));
+  if (open) $('field-name').focus();
+}
+$('new-field').onclick = () => toggleField($('add-field').hidden);
+$('cancel-field').onclick = () => toggleField(false);
 const redirect = location.origin + '/';
 let login;
 
 function status(message, error = false) {
   $('status').textContent = message;
   $('status').className = error ? 'error' : '';
+  const feedback = $('cell-feedback');
+  if (feedback) {
+    feedback.textContent = error ? message : '';
+    feedback.className = error ? 'error' : '';
+  }
 }
 function disconnect() {
   ++generation;
@@ -177,7 +185,9 @@ async function connect(origin, { jwt, username, subject }) {
   releases = editableReleases(catalog?.packages ?? [], operatorPins);
   $('type').replaceChildren(new Option('Text',''));
   for (const p of releases) {
-    $('type').add(new Option(p.name + ' ' + p.version + ' · ' + p.id.slice(7,15), p.manifestDigest));
+    const multiple = releases.filter(r => r.name===p.name).length>1;
+    const suffix = multiple ? ' · '+p.manifestDigest.slice(7,15) : '';
+    $('type').add(new Option(typeName(p.name)+suffix, p.manifestDigest));
   }
   $('type-picker').hidden = !releases.length;
   selectType();
@@ -263,7 +273,9 @@ async function openTable(id) {
   $('permission').textContent = table.access === 'owner' ? 'Owner' : 'Read only';
   $('type').value = '';
   selectType();
-  $('add-field').hidden = $('sharing').hidden = table.access !== 'owner';
+  toggleField(false);
+  $('approval').value = 'automatic';
+  $('new-field').hidden = $('sharing').hidden = table.access !== 'owner';
   $('field-name').value = $('recipient').value = '';
   renderRows(table, data.rows);
   renderGrants(table, grants);
@@ -298,7 +310,7 @@ action($('add-field'), 'submit', async () => {
   if (release) {
     const { id, version, digest, manifestDigest } = release;
     body.binding = { pin: { id, version, digest, manifestDigest },
-      settings: parseJSON($('settings').value), required: $('required').checked, approval: $('approval').value };
+      settings: readSettings(), required: $('required').checked, approval: $('approval').value };
   }
   await api('/v1/tables/' + id + '/fields', 'POST', body);
   await refreshAfterWrite('Field added.', () => openTable(id));
@@ -306,6 +318,7 @@ action($('add-field'), 'submit', async () => {
 
 function renderRows(table, rows) {
   const grid = $('grid');
+  $('row-count').textContent = rows.length + (rows.length===1?' row':' rows');
   grid.replaceChildren();
   if (!table.fields.length && !rows.length) {
     const tr = grid.insertRow();
@@ -320,16 +333,22 @@ function renderRows(table, rows) {
     const editor = editorFor(field, releases);
     if (!editor) th.append(node('small','Unsupported type · read only'));
     else if (editor !== 'text') {
-      th.append(node('small', editor + ' · ' + field.typeRef.pin.version +
+      th.append(node('small', typeName(editor) +
         (field.typeRef.required ? ' · required' : '')));
     }
     head.append(th);
   }
-  if (owner) head.append(node('th', 'Actions'));
+  for (const field of table.fields) {
+    if (editorFor(field,releases)==='tag-set' && !field.typeRef.settings?.allowedTags) {
+      suggestions.set(field,[...new Set(rows.flatMap(row => row.values[field.id] ?? []))].sort());
+    }
+  }
+  if (owner) head.append(node('th', ''));
   const body = grid.createTBody();
   function rowEditor(row, index) {
     const tr = body.insertRow(),
       inputs = new Map();
+    if (!row) tr.className = 'new-row';
     const blocked = !row && table.fields.some(f => !editorFor(f, releases) && f.typeRef?.required);
     if (!table.fields.length) tr.insertCell().textContent = String(index + 1);
     for (const field of table.fields) {
@@ -341,11 +360,11 @@ function renderRows(table, rows) {
         continue;
       }
       if (row && editor !== 'text') {
-        const label = Object.hasOwn(row.values,field.id) ? JSON.stringify(row.values[field.id]) : 'Empty';
-        const inspect = node('button', label);
-        inspect.className = 'cell-value';
+        const inspect = node('button',undefined,'cell-value');
+        inspect.append(displayValue(editor,{present:Object.hasOwn(row.values,field.id),value}));
         inspect.setAttribute('aria-label', 'Open ' + field.name + ' row ' + (index + 1));
-        action(inspect, 'click', () => panel.show(table, row.id, field));
+        if (owner) panel.decorate(inspect,table.id,row.id,field);
+        action(inspect, 'click', () => panel.show(table, row.id, field, undefined, inspect));
         td.append(inspect);
         continue;
       }
@@ -353,12 +372,15 @@ function renderRows(table, rows) {
         td.textContent = value;
         continue;
       }
+      if (editor !== 'text') {
+        const control = valueControl(editor,field,undefined,suggestions.get(field));
+        inputs.set(field.id,control);
+        td.append(control.element);
+        continue;
+      }
       const input = node('input');
       input.value = value;
-      if (field.typeRef.pin) {
-        input.required = field.typeRef.required;
-        input.placeholder = 'Initial JSON value';
-      }
+      if (!row) input.placeholder = field.name;
       input.maxLength = 65536;
       input.setAttribute('aria-label', row ? field.name + ' row ' + (index + 1) : 'New ' + field.name);
       inputs.set(field.id, input);
@@ -369,6 +391,12 @@ function renderRows(table, rows) {
     button.className = row ? 'secondary' : '';
     const actions = tr.insertCell();
     if (inputs.size && !blocked) actions.append(button);
+    if (row) {
+      button.hidden = true;
+      tr.oninput = () => {
+        button.hidden = ![...inputs].some(([id,input]) => input.value !== (row.values[id] ?? ''));
+      };
+    }
     action(button, 'click', async () => {
       const values = rowValues(table.fields,inputs,row,releases);
       if (row && !Object.keys(values).length) return status('No edits to save.');

@@ -48,27 +48,27 @@ test('owner workflow with independent cell and session responses', async t => {
     await page.locator('#login button').click();
     const button = name => page.getByRole('button',{name,exact:true});
     await button('Open Time row 1').click();
-    const input = page.locator('#cell textarea');
+    const input = page.locator('#cell [aria-label="Change 1 minutes"]');
     await input.waitFor();
     return {page,button,input,writes};
   }
 
   await t.test('REVIEW-03 immediate typing after queue survives and the submission is unchanged', async t => {
     const {page,button,input,writes} = await fixture(t);
-    await input.fill('["+5m"]');
+    await input.fill('5');
     // Type in the visible editor before any follow-up network round trip can finish.
     await page.evaluate(() => {
       Array.from(document.querySelectorAll('#cell button')).find(b=>b.textContent==='Queue revision').click();
-      const editor = document.querySelector('#cell textarea');
-      editor.value = '["+7m"]';
+      const editor = document.querySelector('#cell [aria-label="Change 1 minutes"]');
+      editor.value = '7';
       editor.dispatchEvent(new Event('input',{bubbles:true}));
     });
     await button('Submit queued revision').waitFor();
-    assert.equal(await input.inputValue(),'["+7m"]');
+    assert.equal(await input.inputValue(),'7');
     await button('Submit queued revision').click();
     await page.getByText('Revision submitted for review.',{exact:true}).waitFor();
     assert.deepEqual(writes.map(w=>w.inputs),[['+5m']]);
-    assert.equal(await input.inputValue(),'["+7m"]');
+    assert.equal(await input.inputValue(),'7');
   });
 
   await t.test('REVIEW-02 only the latest open revision can be revised', async t => {
@@ -83,15 +83,15 @@ test('owner workflow with independent cell and session responses', async t => {
   await t.test('REVIEW-03 queue clear consumes a revision identity only once', async t => {
     const {page,button,input,writes} = await fixture(t,[receipt]);
     await button('Revise locally').click();
-    await page.waitForFunction(()=>document.querySelector('#cell textarea')?.value==='["+1m"]');
+    await page.waitForFunction(()=>document.querySelector('#cell [aria-label="Change 1 minutes"]')?.value==='1');
     await button('Queue clear').click();
     await button('Submit queued revision').click();
     await page.getByText('Revision submitted for review.',{exact:true}).waitFor();
     assert.deepEqual(writes,[{proposalId:'existing',revision:2,baseVersion:1,clear:true}]);
-    await input.fill('["+4m"]');
+    await input.fill('4');
     await button('Queue revision').click();
     await button('Submit queued revision').click();
-    await page.waitForFunction(()=>document.querySelector('#cell textarea') && document.querySelector('#status')?.textContent==='Revision submitted for review.' && !document.body.innerText.includes('Submit queued revision'));
+    await page.waitForFunction(()=>document.querySelector('#cell [aria-label="Change 1 minutes"]') && document.querySelector('#status')?.textContent==='Revision submitted for review.' && !document.body.innerText.includes('Submit queued revision'));
     assert.equal(writes.length,2);
     assert.notEqual(writes[1].proposalId,'existing');
     assert.equal(writes[1].revision,1);
@@ -101,11 +101,11 @@ test('owner workflow with independent cell and session responses', async t => {
     const proposals = [{...receipt}];
     const {button,input,writes,page} = await fixture(t,proposals);
     await button('Revise locally').click();
-    await input.fill('["+8m"]');
+    await input.fill('8');
     proposals[0].decision = {outcome:'withdraw'};
     await button('Refresh cell').click();
     await page.getByText('Cell updated.',{exact:true}).waitFor();
-    assert.equal(await input.inputValue(),'["+8m"]');
+    assert.equal(await input.inputValue(),'8');
     assert.equal(await button('Queue revision').count(),0);
     assert.deepEqual(writes,[]);
     await button('Use draft for a new proposal').click();
@@ -121,9 +121,9 @@ test('owner workflow with independent cell and session responses', async t => {
     const proposals = [{...receipt}];
     const {page,button,input,writes} = await fixture(t,proposals);
     await button('Revise locally').click();
-    await input.fill('["+9m"]');
+    await input.fill('9');
     await button('Queue revision').click();
-    await input.fill('["+11m"]');
+    await input.fill('11');
     proposals[0].decision = {outcome:'superseded'};
     proposals.push({...receipt,revision:2});
     await button('Refresh cell').click();
@@ -137,14 +137,14 @@ test('owner workflow with independent cell and session responses', async t => {
     assert.equal(writes[0].revision,1);
     assert.notEqual(writes[0].proposalId,'existing');
     assert.deepEqual(writes[0].inputs,['+9m']);
-    assert.equal(await input.inputValue(),'["+11m"]');
+    assert.equal(await input.inputValue(),'11');
   });
 
   await t.test('REVIEW-02 refresh still permits exact retries with reordered JSON keys',async t => {
     const proposals = [{...receipt}];
     const {page,button,input,writes} = await fixture(t,proposals);
     await button('Revise locally').click();
-    await input.fill('["+9m"]');
+    await input.fill('9');
     await button('Queue revision').click();
     proposals[0].decision = {outcome:'superseded'};
     const request = {baseVersion:1,inputs:['+9m'],revision:2,proposalId:'existing'};
@@ -166,24 +166,24 @@ test('owner workflow with independent cell and session responses', async t => {
       await pending;
       await route.fallback();
     });
-    await input.fill('["+1m"]');
+    await input.fill('1');
     await button('Queue revision').click();
     await button('Submit queued revision').click();
     await received;
     try {
       assert.equal(await button('Discard queue').isEnabled(),false);
-      await input.fill('["+2m"]');
+      await input.fill('2');
     } finally { release(); }
     await page.getByText('Revision submitted for review.',{exact:true}).waitFor();
     assert.equal(writes.length,1);
-    assert.equal(await input.inputValue(),'["+2m"]');
+    assert.equal(await input.inputValue(),'2');
   });
 
   for (const action of ['submit','approve']) {
     await t.test('AUTH-03 '+action+' is acknowledged when the next read returns 401', async t => {
       const {page,button,input,writes} = await fixture(t,action==='submit' ? [] : [receipt],true);
       if (action==='submit') {
-        await input.fill('["+1m"]');
+        await input.fill('1');
         await button('Queue revision').click();
         await button('Submit queued revision').click();
       } else await button('Approve').click();

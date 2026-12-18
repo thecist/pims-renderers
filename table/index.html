@@ -9,7 +9,7 @@
   </head>
   <body>
     <header>
-      <span class="brand"><span class="mark" aria-hidden="true">▦</span> PIMS</span>
+      <span class="brand"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="18" rx="4"/><path d="M2 9h20M9 9v12M2 15h20"/></svg></span> PIMS</span>
       <div class="connection">
         <span id="host-label">Local renderer</span
         ><button id="disconnect" class="quiet" hidden>Disconnect</button>
@@ -69,31 +69,31 @@
             <p id="empty-copy"></p>
           </div>
           <div id="detail" hidden>
-            <div class="title">
-              <h1 id="table-title"></h1>
-              <span id="permission"></span>
+            <div class="title sheet-title">
+              <div>
+                <h1 id="table-title"></h1>
+                <span id="row-count"></span><span id="permission"></span>
+              </div>
+              <button id="new-field" aria-label="New field" type="button" aria-controls="add-field" aria-expanded="false" hidden>New field</button>
             </div>
-            <form id="add-field" class="inline">
-              <label
-                >New text field<input
-                  id="field-name"
-                  maxlength="160"
-                  required
-                  placeholder="Field name" /></label
-              >
-              <label id="type-picker" hidden>Field type<select id="type"><option value="">Text</option></select></label>
-              <label id="options" hidden>Settings (JSON)<input id="settings" value="{}" spellcheck="false" /></label>
-              <label id="approval-label" hidden>Approval<select id="approval">
-                <option value="automatic">Review conflicts and partial merges</option>
-                <option value="manual">Always require review</option>
-                <option value="allowPartial">Allow automatic partial merges</option>
-              </select></label>
-              <label id="required-label" hidden>Required<input type="checkbox" id="required" /></label>
-              <button>Add field</button>
+            <form id="add-field" hidden>
+              <div class="field-grid">
+                <label>Field name<input id="field-name" maxlength="160" required placeholder="e.g. Estimate" /></label>
+                <label id="type-picker" hidden>Field type<select id="type"><option value="">Text</option></select></label>
+                <label id="approval-label" hidden>Approval<select id="approval">
+                  <option value="automatic">Review conflicts and partial changes</option>
+                  <option value="manual">Always require review</option>
+                  <option value="allowPartial">Allow automatic partial changes</option>
+                </select></label>
+              </div>
+              <div id="options" hidden></div>
+              <div class="form-actions">
+                <label id="required-label" class="check" hidden><input type="checkbox" id="required" />Required</label>
+                <button id="cancel-field" type="button" class="secondary">Cancel</button>
+                <button>Add field</button>
+              </div>
             </form>
-            <details id="schema-info" hidden><summary>Supported settings</summary><pre id="schema"></pre></details>
             <div class="data"><table id="grid" aria-label="Table rows"></table></div>
-            <section id="cell" hidden aria-label="Cell history and proposals"></section>
             <details id="sharing">
               <summary>Sharing</summary>
               <form id="grant-form" class="inline">
@@ -111,6 +111,7 @@
         </section>
       </div>
     </main>
+    <dialog id="cell" closedby="any" hidden aria-label="Cell history and proposals"></dialog>
     <footer>
       <span id="status" role="status" aria-live="polite">Ready to connect.</span>
       <time id="session-expiry" aria-live="polite" hidden></time>
