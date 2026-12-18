@@ -1,8 +1,10 @@
+import { editorPins } from './editors.js';
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 const files = new Map([
   ['/', ['index.html', 'text/html']],
   ['/app.js', ['app.js', 'text/javascript']],
+  ['/editors.js', ['editors.js', 'text/javascript']],
   ['/cells.js', ['cells.js', 'text/javascript']],
   ['/cognito.js', ['cognito.js', 'text/javascript']],
   ['/style.css', ['style.css', 'text/css']]
@@ -32,15 +34,16 @@ export function publicLogin(env) {
   };
 }
 
-export function createServer(login = null) {
+export function createServer(login = null, extraPins = []) {
+  const pins = JSON.stringify(editorPins(extraPins));
   return http.createServer(async (req, res) => {
     const path = (req.url ?? '').split('?', 1)[0];
     const entry = files.get(path);
-    if (req.method !== 'GET' || (!entry && path !== '/auth.json')) {
+    if (req.method !== 'GET' || (!entry && path !== '/auth.json' && path !== '/editors.json')) {
       res.writeHead(404).end();
       return;
     }
-    const bytes = entry ? await readFile(new URL(entry[0], import.meta.url)) : JSON.stringify(login);
+    const bytes = entry ? await readFile(new URL(entry[0], import.meta.url)) : path === '/editors.json' ? pins : JSON.stringify(login);
     res.writeHead(200, {
       'Content-Type': (entry?.[1] ?? 'application/json') + '; charset=utf-8',
       'Cache-Control': 'no-store',

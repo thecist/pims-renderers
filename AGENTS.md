@@ -3,3 +3,7 @@
 After the initial commit on `main`, start each change on a branch from `main` for review through a pull request. Keep local credentials, generated releases and private conversations out of Git.
 
 Keep each renderer in its own directory. Use the published host API. The playground is an optional development tool. Keep installed package snapshots out of Git. Run `npm test` before committing.
+
+For every review, check the affected decision IDs against the actual diff, including host dependencies. Publish status, observations, tests and gaps per ID. Obtain maintainer approval before changing permissions, authentication or history policy. Keep private decision sources out of Git.
+
+Use a configured provider for interactive sign-in. Cognito is the first implemented integration. Synthetic identities are for isolated automated tests. Run `npm run test:browser` to check RENDER-01, ACCESS-01 and REVIEW-04/05. Unknown fields must remain read-only. Collaborators can read. The owner can approve their own submissions. There is no custom decision target. Keep deletion unavailable pending recovery design.

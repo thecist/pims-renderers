@@ -3,6 +3,7 @@ services:
   renderer:
     build: .
     environment:
+      - PIMS_RENDERER_EDITORS
       - PIMS_COGNITO_HOST
       - PIMS_COGNITO_POOL_ID
       - PIMS_COGNITO_CLIENT_ID
