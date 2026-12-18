@@ -86,6 +86,31 @@ p {
 #connect h1 {
   font-size: 2rem;
 }
+#login p {
+  margin-bottom: 0;
+}
+#managed button {
+  width: 100%;
+  margin-top: 8px;
+  padding: 12px;
+}
+#destination,
+#account {
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+#destination {
+  margin: 18px 0 0;
+}
+#account {
+  padding: 0 0 18px;
+  margin-bottom: 18px;
+  border-top: 0;
+  border-bottom: 1px solid #d5dfd6;
+}
+#account p {
+  margin: 12px 0 6px;
+}
 .stack,
 #login {
   display: grid;
@@ -132,11 +157,6 @@ a:focus-visible {
 }
 a {
   color: #265e49;
-}
-#demo-link {
-  display: inline-block;
-  font-size: 0.86rem;
-  margin-top: 18px;
 }
 #workspace {
   display: grid;

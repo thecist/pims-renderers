@@ -25,7 +25,7 @@ async function loadLab(story=labStory,reset=false) {
   $('#lab').setAttribute('aria-busy','true');
   try {
     const root=releases.find(r=>fixture(r).kind===story.kind);
-    if (story.kind!=='diagram' && !root) throw Error('The matching signed 1.0.0 release is missing.');
+    if (story.kind!=='diagram' && !root) throw Error('Choose a verified API 2 example digest when building the playground.');
     const pin={...(root?pinOf(root):{}),simulation:story.kind};
     const call=(method,args)=>invoke(pin,method,args);
     const session=(!reset && labStored.get(story.id)) || await seedLab(Collaboration,story,call);
@@ -203,7 +203,7 @@ function drawLab() {
     (!sim.settings.autoResolve?labBadge('Review concurrent edits','review'):'')+
     labButton('browse',icon('menu',15)+'Scenarios','btn lab-browse')+'</div>'+
     labHead()+labNotices()+'<div class="actors">'+labActor('Alice')+labActor('Bob')+'</div>'+
-    '<div class="lab-end">Experimental history-based merge · '+(sim.kind==='diagram'?'Local graph model':'Uses the signed 1.0.0 value operations')+' · No database writes</div></div></main>';
+    '<div class="lab-end">Experimental history-based merge · '+(sim.kind==='diagram'?'Local graph model':'Uses signed API 2 value operations')+' · No database writes</div></div></main>';
   $$('#lab aside,.timeline').forEach((x,i)=>{if(oldOffsets[i])x.scrollTo(oldOffsets[i][1],oldOffsets[i][0]);});
   const timeline=$('.timeline');
   if (timeline) timeline.scrollLeft=timeline.scrollWidth;

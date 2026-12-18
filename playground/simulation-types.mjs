@@ -115,6 +115,11 @@ export function simulationType(kind, original) {
     settingsSchema:{type:'object',properties:{autoResolve:{type:'boolean'},...(!duration?{atomic:{type:'boolean'}}:{}),
       ...(tags?{maxTags:{type:'integer'},allowedTags:{type:['array','null'],items:{type:'string'}}}:{}),
       ...(duration?{maxSeconds:{type:'integer'}}:{})},additionalProperties:false},
+    describe(settings) {
+      if (!graph) return original.describe(clean(settings));
+      return { $schema:'https://json-schema.org/draft/2020-12/schema', type:'object',
+        required:['nodes','edges'], properties:{nodes:{type:'array',maxItems:12},edges:{type:'array'}} };
+    },
     validate,apply,interpret,merge,
     diff(before,after) { return graph?{kind:'ResolvedValue',value:after}:original.diff(before,after); }
   };

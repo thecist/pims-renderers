@@ -59,7 +59,7 @@ try {
     await done(item.name==='duration'?'review':'ok');
     count+=await compare(item);
     await click('[data-mode=api]'); await done('ok');
-    for (const name of ['validate','interpret','apply','diff','merge']) {
+    for (const name of ['describe','validate','interpret','apply','diff','merge']) {
       await page.selectOption('#method',name);
       await done('ok');
       count+=await compare(item);

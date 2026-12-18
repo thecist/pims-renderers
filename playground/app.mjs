@@ -410,7 +410,7 @@ function helpDialog() {
   dialog('About this playground','<p>This file runs the signed releases from a verified PIMS installation. Each operation starts a fresh QuickJS runtime. No table, issuer or server connection is involved.</p>'+
     '<h3>Edit</h3><p>Supply a JSON value and an input. The trace shows the edit the type understood, the new value, validation and a snapshot diff. Use the result to try another edit.</p>'+
     '<h3>Merge</h3><p>Both people start from the same value. Alice commits first. The type decides how to apply Bob’s change or whether to ask for review.</p>'+
-    '<h3>API console</h3><p>Call any one of the five methods with a JSON argument array. The Examples menu loads a sample for each method.</p>'+
+    '<h3>API console</h3><p>Call any one of the six methods with a JSON argument array. The Examples menu loads a sample for each method.</p>'+
     '<h3>Local data</h3><p>Aliases stay in browser storage when available. The last 30 runs live in this tab until reload. Click a run to repeat it. Press Ctrl + Enter to run or / to search.</p>'+
     info('Installation fingerprint',receipt.fingerprint)+info('QuickJS engine',receipt.engineDigest)+
     '<p>Rebuild the HTML after changing the installation. Share this file only with people who should receive the included type code.</p>'+

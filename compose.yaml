@@ -2,5 +2,10 @@ name: pims-renderers
 services:
   renderer:
     build: .
+    environment:
+      - PIMS_COGNITO_HOST
+      - PIMS_COGNITO_POOL_ID
+      - PIMS_COGNITO_CLIENT_ID
+      - PIMS_COGNITO_PREFIX
     ports:
       - "127.0.0.1:${PIMS_RENDERER_PORT:-4173}:4173"

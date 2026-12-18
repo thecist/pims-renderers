@@ -16,14 +16,18 @@
       </div>
     </header>
     <main>
-      <section id="connect">
+      <section id="connect" hidden>
         <h1>Connect to your workspace</h1>
-        <p>Sign in with a token from your identity provider.</p>
+        <div id="managed" hidden>
+          <p>Sign in to see your tables and anything shared with you.</p>
+          <button type="button" id="sign-in">Sign in with Cognito</button>
+          <p id="destination"></p>
+        </div>
         <form id="login">
+          <p>Sign in with a token from your identity provider.</p>
           <label
             >Host address<input
               id="address"
-              value="http://127.0.0.1:8080"
               type="url"
               required
               placeholder="https://pims.example.org"
@@ -39,12 +43,14 @@
           /></label>
           <button>Connect</button>
         </form>
-        <a href="http://127.0.0.1:4100/" id="demo-link" target="_blank" rel="noreferrer" hidden
-          >Get a local demo token ↗</a
-        >
       </section>
       <div id="workspace" hidden>
         <aside>
+          <details id="account" hidden>
+            <summary id="username"></summary>
+            <p>Share this subject ID with a table owner to request access.</p>
+            <code id="subject"></code>
+          </details>
           <h2 id="workspace-name">Tables</h2>
           <nav id="tables" aria-label="Tables"></nav>
           <form id="create-table" class="stack">

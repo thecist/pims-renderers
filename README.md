@@ -4,9 +4,9 @@ The [table renderer](table/README.md) is a browser client for the public PIMS AP
 
 ## Table renderer
 
-From this repository run `npm start` with Node.js 24 or `docker compose up --build -d` with Docker. Open [the local application](http://127.0.0.1:4173/). It can start without any other checkout. To sign in, supply a compatible host address and a token from its trusted issuer.
+Follow the [Cognito managed login guide](table/README.md#cognito-managed-login) and open [the configured renderer](http://127.0.0.1:4174/). Use **Sign in with Cognito** and expand your username to find the subject ID used for grants. Sign out before switching accounts.
 
-Only one process can use port 4173. If the previous combined demo is still running, leave it in place until ready to switch. Set `PIMS_RENDERER_PORT` to choose another port for the new server.
+Only one process can use the selected callback port. If the previous combined demo is still running, leave it in place until ready to switch. If you change `PIMS_RENDERER_PORT`, register the exact new callback and sign-out URLs in Cognito.
 
 ## Development
 

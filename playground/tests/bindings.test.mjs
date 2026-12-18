@@ -2,11 +2,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { assignAliases, aliasProblem, bindingSource, pinKey, pinOf, shortId } from '../bindings.mjs';
 
-function pkg(ch, version = '1.0.0') {
+function pkg(ch, version = '2.0.0') {
   const id = 'sha256:' + 'a'.repeat(8) + ch.repeat(56);
   return { id, version, name:'duration', digest:'sha256:' + '3'.repeat(64), manifestDigest:'sha256:' + ch.repeat(64) };
 }
-const one = pkg('b'), two = pkg('c'), newer = pkg('b', '2.0.0');
+const one = pkg('b'), two = pkg('c'), newer = pkg('b', '2.1.0');
 const releases = [one, two, newer];
 
 test('same name and version under different identities, plus two versions of one identity', () => {
