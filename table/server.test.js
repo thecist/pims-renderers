@@ -12,7 +12,8 @@ test('the table UI serves its own assets without a host or database', async t =>
   const page = await (await fetch(origin + '/')).text();
   assert.doesNotMatch(page, /Delete (row|table)|value="(review|propose)"/);
   for (const [path, mime] of [['/', 'text/html'], ['/app.js', 'text/javascript'],
-    ['/editors.js', 'text/javascript'], ['/cells.js', 'text/javascript'], ['/cognito.js', 'text/javascript'], ['/style.css', 'text/css']]) {
+    ['/editors.js', 'text/javascript'], ['/controls.js', 'text/javascript'], ['/values.js', 'text/javascript'],
+     ['/cells.js', 'text/javascript'], ['/cognito.js', 'text/javascript'], ['/style.css', 'text/css']]) {
     const response = await fetch(origin + path);
     assert.equal(response.status, 200);
     assert(response.headers.get('content-type').startsWith(mime));

@@ -44,7 +44,7 @@ test('explicit operator pins support a separate build without trusting the host 
   assert.equal(editableReleases([dev]).length,0);
   const releases = editableReleases([dev],[dev]);
   assert.equal(editorFor(field(dev), releases),'duration');
-  assert.deepEqual(rowValues([field(dev)],new Map([['time',{value:'{"seconds":90}'}]]),null,releases),
+  assert.deepEqual(rowValues([field(dev)],new Map([['time',{read:()=>({seconds:90})}]]),null,releases),
     {time:{seconds:90}});
   assert.throws(()=>editorPins([{...dev,editor:'other'}]));
   assert.throws(()=>editorPins([{...dev,digest:undefined}]));

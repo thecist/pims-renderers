@@ -58,10 +58,9 @@ export function rowValues(fields, inputs, existing, releases) {
     if (editor === 'text') {
       if (input && (!existing || input.value !== (existing.values[field.id] ?? ''))) values[field.id] = input.value;
     } else if (!existing) {
-      if (input?.value.trim()) {
-        try { values[field.id] = JSON.parse(input.value); }
-        catch { throw Error('Enter a valid JSON initial value.'); }
-      } else if (field.typeRef.required) throw Error('Supply all required values as JSON.');
+      const value = input?.read();
+      if (value !== undefined) values[field.id] = value;
+      else if (field.typeRef.required) throw Error('Enter a value for '+field.name+'.');
     }
   }
   return values;

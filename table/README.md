@@ -50,19 +50,34 @@ The renderer reads only public settings from its own `/auth.json`. It binds the 
 
 ## Review a typed cell
 
-Sign in with Cognito and use verified subject IDs for sharing. Each account can find its ID under its username.
+Sign in with Cognito. As the owner, open **New field** and choose **Duration** or **Tags**. You can set a limit, restrict tags to a list and choose when to require approval. Add required fields before creating any rows.
 
-1. Use a host with an installed API 2 package. As the owner create a table and select a release under **Field type**. With Duration try settings `{"maxSeconds":7200}`, manual approval and a required field. Add required fields before creating any rows.
-2. Enter `{"seconds":900}` for the initial value and add the row. A blank optional input leaves the cell empty. JSON `null` is a value if the type accepts it.
-3. As owner, open the cell, enter `["+5m"]` and queue the revision. Try typing `["+7m"]` before submitting the queue. The second edit stays in a local draft. Approve the first submission under your own account.
-4. Submit two proposals from the same version. Approve one and compare the other preview with its original proposal. For a conflict on a present value, select the current value, the exact submitted value or an offered type choice. Enter different work as a new proposal. A returned or partial revision requires explicit resubmission.
-5. Grant the second subject read access in Sharing. That account can inspect committed values. Only owners can write, submit or decide. Neither rows nor tables can be deleted until recovery and retention are designed.
+### Tags
 
-The host handles type execution and authorization. This first UI takes JSON values and ordered JSON instructions. It requires manual refresh. Drafts and the queue are kept in memory for the connected session and are cleared on disconnect or page reload. You can revise only the latest eligible submission. If a write succeeds and the following refresh requires sign-in, the status confirms the saved action. Sign in again to inspect it before sending any further edits. The separate offline playground remains independent.
+Click a tags cell to open its picker. Choose an existing tag or type a name and press Enter. Unrestricted fields suggest other tags from the same column. A restricted field offers its allowed tags. Arrow keys move between options. Use × or Backspace in an empty search to remove a tag. Typing the exact name of a selected tag and choosing **Keep** explicitly asks to retain it, even if a concurrent edit removes it.
+
+Click away or press Escape to leave a private draft in this tab. **Submit** sends the selection through the field’s approval rules. **Review changes** opens the full editor to queue work separately. With no changes, use **History and review** to see previous versions and decide proposals. A search alone never submits a change.
+
+When adding a row, an untouched optional field stays empty. Adding and then removing the last tag saves an empty set. That differs from clearing a saved cell. On a required field an empty tag set is a valid value. The host enforces the configured rules.
+
+### Duration
+
+Enter hours, minutes or seconds. For instance, enter 15 in the minutes box and add the row. An explicit zero saves a duration of zero seconds. A completely blank optional field stays empty.
+
+Open that cell, choose **Add** and enter 5 minutes. The preview shows 20 minutes. Use **Set to**, **Subtract** or **Multiply by** for other kinds of changes. **Add step** combines several instructions in order. A preview describes your draft on its own starting value. The host reconciles it with intervening work.
+
+### Drafts and review
+
+1. Try **Queue revision**, then enter a different change before selecting **Submit queued revision**. Only the queued instructions are sent. The later change stays in the draft.
+2. On a field that requires review, submit two proposals from the same version. Approve one and compare the other preview with its original proposal. Choose the current value, the exact proposal or an offered resolution when available. A different change needs its own proposal.
+3. Reopen a returned or partially approved revision with **Revise locally**. Only unresolved steps return after a partial approval. Check the draft and submit explicitly.
+4. Grant a second account read access under **Sharing**. That account can inspect committed values. Only owners can write, submit or decide, including approval of their own work. Row and table deletion remain disabled until recovery and retention are designed.
+
+Refresh is manual. Drafts and queues stay in memory for this connected tab and disappear on reload or disconnection. If a write succeeds and the following refresh requires sign-in, the status confirms the saved action. Sign in again to inspect it before sending further edits. The separate offline playground is independent.
 
 ## Supported editors
 
-If another revision arrives or the proposal closes while you are drafting, the editor preserves your text and offers **Use draft for a new proposal**. Nothing is submitted automatically. During delivery you can keep typing. Discard and other cell actions wait for the response.
+If another revision arrives or the proposal closes while you are drafting, the editor preserves your work and offers **Use draft for a new proposal**. Nothing is submitted automatically. During delivery you can keep typing. Discard and other cell actions wait for the response.
 
 The built-in text editor and the exact signed Duration and TagSet 2.0.0 pins in [editors.js](editors.js) are recognized. All four pin components and the verified catalog entry must agree. An unfamiliar type displays a read-only placeholder. Its raw value, settings and edit panel stay hidden. An unknown optional field is omitted on row creation. A required one blocks creation. A supported sibling field remains usable.
 
