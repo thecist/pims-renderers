@@ -17,6 +17,17 @@ export function queueRevision(draft) {
 
 const display = state => state.present ? JSON.stringify(state.value) : 'Empty';
 
+// JSONB can reorder object keys. Preserve exact retries even if the
+// stored request arrives in a different property order.
+function sameJSON(a,b) {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object' ||
+      Array.isArray(a) !== Array.isArray(b)) return false;
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length &&
+    keys.every(k => Object.hasOwn(b,k) && sameJSON(a[k],b[k]));
+}
+
 export function cellPanel(root, { api, action, node, status, openTable, supported, refreshAfterWrite }) {
   const drafts = new Map();
   let ticket = 0;
@@ -37,6 +48,12 @@ export function cellPanel(root, { api, action, node, status, openTable, supporte
     }
     const turn = ++ticket;
     const path = '/v1/tables/' + table.id + '/rows/' + rowId + '/cells/' + field.id;
+    const delivery = drafts.get(path)?.delivery;
+    if (delivery) {
+      // A cell reopened during a write must read the result of that write.
+      await delivery.catch(() => {});
+      if (turn !== ticket || !supported(field)) return;
+    }
     const cell = snapshot ?? await api(path);
     if (turn !== ticket || !supported(field)) return;
     const local = drafts.get(path) ?? {};
@@ -46,12 +63,22 @@ export function cellPanel(root, { api, action, node, status, openTable, supporte
     // Local actions swap the editor synchronously. Never leave a detached
     // draft accepting keystrokes while waiting for a network response.
     const redraw = () => show(table,rowId,field,cell);
+    const latest = new Map();
+    for (const p of proposals) {
+      if ((latest.get(p.proposalId)?.revision ?? 0) < p.revision) latest.set(p.proposalId,p);
+    }
+    function revisable(p) {
+      return p?.mine && canEdit && latest.get(p.proposalId) === p &&
+        (!p.decision || ['return','partial'].includes(p.decision.outcome));
+    }
+    const controls = [];
     root.replaceChildren();
     root.hidden = false;
     function button(parent, label, fn) {
       const b = node('button',label);
       b.type = 'button';
-      action(b,'click',async () => { if (ticket === turn && supported(field)) await fn(); });
+      controls.push(b);
+      action(b,'click',async () => { if (ticket === turn && !local.delivery && supported(field)) await fn(); });
       parent.append(b);
     }
     function detail(parent, label, data) {
@@ -68,6 +95,18 @@ export function cellPanel(root, { api, action, node, status, openTable, supporte
     }
     function saved(message) {
       if (ticket === turn) return refreshAfterWrite(message, () => reload());
+      if (drafts.get(path) === local) status(message);
+    }
+    async function send(endpoint, payload) {
+      // Keep typing enabled while the exact queued payload is in flight.
+      for (const control of controls) control.disabled = true;
+      try {
+        local.delivery = api(path+endpoint,'POST',payload);
+        return await local.delivery;
+      } finally {
+        delete local.delivery;
+        for (const control of controls) control.disabled = false;
+      }
     }
     const title = node('div');
     title.className = 'title';
@@ -107,17 +146,39 @@ export function cellPanel(root, { api, action, node, status, openTable, supporte
         local.draft = clear ? { ...draft, identity:undefined } : undefined;
         return redraw();
       };
-      button(root,'Queue revision',() => enqueue(false));
-      if (draft.present && !field.typeRef.required) button(root,'Queue clear',() => enqueue(true));
+      const parent = latest.get(draft.identity?.proposalId);
+      if (draft.identity && (!revisable(parent) || parent.revision+1 !== draft.identity.revision)) {
+        root.append(node('p','The original revision has changed or closed. Your draft is still here.'));
+        button(root,'Use draft for a new proposal',() => {
+          delete draft.identity;
+          return redraw();
+        });
+      } else {
+        button(root,'Queue revision',() => enqueue(false));
+        if (draft.present && !field.typeRef.required) button(root,'Queue clear',() => enqueue(true));
+      }
       if (local.queued) {
         const queued = local.queued;
         root.append(node('h3','Queued revision ' + queued.revision + ' · base v' + queued.baseVersion),
           node('pre',JSON.stringify(queued.inputs ?? queued, null, 2)));
-        button(root,'Submit queued revision',async () => {
-          const receipt = await api(path+'/proposals','POST',queued);
-          if (local.queued === queued) delete local.queued;
-          await saved(receipt.decision ? 'Decision recorded.' : 'Revision submitted for review.');
-        });
+        const last = latest.get(queued.proposalId);
+        const retry = proposals.some(p => p.mine && p.proposalId === queued.proposalId &&
+          p.revision === queued.revision && sameJSON(p.submission.request,queued));
+        const available = queued.revision === 1 ? !last :
+          revisable(last) && last.revision+1 === queued.revision;
+        if (available || retry) {
+          button(root,'Submit queued revision',async () => {
+            const receipt = await send('/proposals',queued);
+            if (local.queued === queued) delete local.queued;
+            await saved(receipt.decision ? 'Decision recorded.' : 'Revision submitted for review.');
+          });
+        } else {
+          root.append(node('p','This revision is no longer available. The queued work is unchanged.'));
+          button(root,'Use queue for a new proposal',() => {
+            local.queued = { ...queued, proposalId:crypto.randomUUID(), revision:1 };
+            return redraw();
+          });
+        }
         button(root,'Discard queue',() => {
           if (local.queued === queued) delete local.queued;
           return redraw();
@@ -125,10 +186,6 @@ export function cellPanel(root, { api, action, node, status, openTable, supporte
       }
     }
     if (proposals.length) root.append(node('h3','Proposals'));
-    const latest = new Map();
-    for (const p of proposals) {
-      latest.set(p.proposalId, Math.max(latest.get(p.proposalId) ?? 0, p.revision));
-    }
     for (const p of [...proposals].sort((a,b) => Number(!!a.decision) - Number(!!b.decision))) {
       const article = node('article');
       const { submission, decision, preview } = p;
@@ -139,13 +196,12 @@ export function cellPanel(root, { api, action, node, status, openTable, supporte
       if (preview?.reason) article.append(node('p',preview.reason));
       detail(article,'Submitted intent and decision',p);
       const decide = async (action,other = {}) => {
-        await api(path+'/decisions','POST',{
+        await send('/decisions',{
           proposalId:p.proposalId, revision:p.revision, headVersion:version, action, ...other
         });
         await saved('Decision recorded.');
       };
-      if (p.mine && canEdit && p.revision === latest.get(p.proposalId) &&
-          (!decision || ['return','partial'].includes(decision.outcome))) {
+      if (revisable(p)) {
         if (!decision) button(article,'Withdraw',() => decide('withdraw'));
         const request = submission.request;
         const inputs = decision?.unresolvedIndices?.map(i => request.inputs[i]) ?? request.inputs;
