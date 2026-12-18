@@ -22,20 +22,43 @@ npm run renderer
 
 This starts a static file server using Node's built-in modules. Keep the terminal open while using it. Choose one startup method per port.
 
+## Cognito managed login
+
+Use a dedicated public app client for the PIMS host. Configure the Cognito domain with managed login and enable the authorization code grant with the `openid` scope. Register exactly `http://127.0.0.1:4174/` for both the callback and sign-out URLs. Use HTTPS beyond loopback. The host must trust this pool, validate `token_use=id` and expect this app client ID as its audience.
+
+Create a private `.env.cognito` file in the repository root. Replace the example pool, client and domain prefix. The prefix is the part before `.auth.` in a Cognito domain. All four sign-in settings are public configuration. Keep passwords, AWS credentials and client secrets out of this file.
+
+```dotenv
+PIMS_RENDERER_PORT=4174
+PIMS_COGNITO_HOST=http://127.0.0.1:8081
+PIMS_COGNITO_POOL_ID=us-west-2_Example
+PIMS_COGNITO_CLIENT_ID=exampleclientid
+PIMS_COGNITO_PREFIX=example-prefix
+```
+
+Run one of the following commands.
+
+```sh
+docker compose -p pims-cognito-renderer --env-file .env.cognito up --build -d --wait
+# Or run the local server with Node
+node --env-file=.env.cognito table/serve.js
+```
+
+Open [the configured renderer](http://127.0.0.1:4174/) and choose **Sign in with Cognito**. The window returns to PIMS after sign-in. Expand your username to see your subject ID for sharing. Use **Sign out** before changing accounts. It requests termination of the current PIMS session and sends the browser through Cognito logout. Closing the tab alone leaves the server session valid until expiry.
+
+The renderer reads only public settings from its own `/auth.json`. It binds the PKCE verifier, state and nonce to the tab, callback, client, issuer, domain and PIMS destination for up to ten minutes. It requests a fresh sign-in each time. The host verifies the ID token at `POST /v1/token`. Only the short-lived PIMS bearer is used for table requests. The renderer keeps it in memory and discards the provider tokens. No automatic refresh is enabled.
+
 ## Review a typed cell
 
-The server accepts `PIMS_DEMO_HOST_PORT` and `PIMS_DEMO_ISSUER_PORT` to set the suggested loopback endpoints. The browser remembers a previously chosen host. Verify the address before connecting. Local example tokens are for development only.
+Sign in with Cognito and use verified subject IDs for sharing. Each account can find its ID under its username.
 
-1. Connect to a host with an installed API 2 package. As the owner create a table and select a release under **Field type**. With Duration try settings `{"maxSeconds":7200}`, manual approval and a required field. Add required fields before creating any rows.
+1. Use a host with an installed API 2 package. As the owner create a table and select a release under **Field type**. With Duration try settings `{"maxSeconds":7200}`, manual approval and a required field. Add required fields before creating any rows.
 2. Enter `{"seconds":900}` for the initial value and add the row. A blank optional input leaves the cell empty. JSON `null` is a value if the type accepts it.
 3. In Sharing, allow a second subject to propose. Connect as that subject in a separate window and open the cell. Enter `["+5m"]`, queue the revision and try typing `["+7m"]` before submitting the queue. The second edit stays in a local draft.
 4. As the owner, open or refresh the cell. Check the proposed and reconciled values before approving. The author can withdraw work or revise it locally. A returned or partial proposal needs an explicit new submission. To test stale edits, submit two proposals based on the same version and approve them one by one.
 
 The host handles type execution and authorization. This first UI takes JSON values and ordered JSON instructions. It requires manual refresh. Drafts and the queue are kept in memory for the connected session and are cleared on disconnect or page reload. The separate offline playground remains independent.
 
-## Connect to a host
+## Other trusted issuers
 
-1. Open the [renderer](http://127.0.0.1:4173/). The connection screen works even before a host is running.
-2. Enter the host address. The local demo defaults to `http://127.0.0.1:8080`. For a remote deployment, enter its HTTPS origin.
-3. Obtain a signed identity token from the issuer trusted by that host. For the [local host setup](https://github.com/thecist/PIMS/blob/main/host/README.md), select `owner` in the [demo issuer](http://127.0.0.1:4100/) and copy the token.
-4. Paste the token and choose **Connect**. The renderer exchanges it for a short-lived PIMS session and displays the tables available to that identity. The footer shows the estimated end of this sign-in in your local time. Reconnect with a fresh identity token when prompted. Closing the page clears the session from memory.
+A renderer deployed without any Cognito settings can also accept a host address and a signed JWT from that host’s configured provider. A partial Cognito configuration fails at startup. Keep the host address and identity private to their intended deployment.

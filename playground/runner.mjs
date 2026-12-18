@@ -28,13 +28,14 @@ export async function evaluateCase(call, scenario) {
       const b = await step('interpret', [base, right, settings], 'Bob');
       const second = await step('apply', [base, b], 'Bob');
       branches = [first, second];
-      const decision = await step('merge', [base, a, b, settings], 'Decision');
-      if (decision?.kind === 'NeedsReview') {
+      const decision = await step('merge', [base, [a], [b], settings], 'Decision');
+      if (decision?.kind === 'NeedsReview' || decision?.kind === 'Partial') {
         return { trace, status: 'review', message: decision.reason, branches, value: decision };
       }
-      if (decision?.kind !== 'Apply' || !Object.hasOwn(decision, 'edit')) throw Error('Unknown merge result.');
-      // The left edit is already committed. Replay only the returned edit on it.
-      value = await step('apply', [first, decision.edit], 'Merged');
+      if (decision?.kind !== 'Apply' || !Array.isArray(decision.effectiveEdits)) throw Error('Unknown merge result.');
+      for (const edit of decision.effectiveEdits) {
+        value = await step('apply', [value, edit], 'Merged');
+      }
     }
     const valid = await step('validate', [value, settings], 'Result');
     if (!valid) return { trace, status: 'invalid', value, branches, message: 'The resulting value failed validation.' };

@@ -4,24 +4,45 @@ const files = new Map([
   ['/', ['index.html', 'text/html']],
   ['/app.js', ['app.js', 'text/javascript']],
   ['/cells.js', ['cells.js', 'text/javascript']],
+  ['/cognito.js', ['cognito.js', 'text/javascript']],
   ['/style.css', ['style.css', 'text/css']]
 ]);
-export function createServer({ hostPort = 8080, issuerPort = 4100 } = {}) {
-  for (const port of [hostPort, issuerPort]) {
-    if (!Number.isInteger(port) || port < 1 || port > 65535) throw Error('Expected a local demo port.');
+
+// Only the renderer operator chooses the endpoints that receive a code or ID token.
+export function publicLogin(env) {
+  const {
+    PIMS_COGNITO_HOST: host, PIMS_COGNITO_POOL_ID: pool,
+    PIMS_COGNITO_CLIENT_ID: clientId, PIMS_COGNITO_PREFIX: prefix
+  } = env;
+  if (![host, pool, clientId, prefix].some(Boolean)) return null;
+  const region = /^([a-z]{2}(?:-[a-z]+)+-\d+)_[a-zA-Z0-9]+$/.exec(pool ?? '')?.[1];
+  if (!region || !/^[a-z0-9]{1,128}$/.test(clientId ?? '') ||
+      !/^[a-z0-9-]{1,63}$/.test(prefix ?? '') || !host) {
+    throw Error('Configure the PIMS host, Cognito pool ID, app client ID and domain prefix together.');
   }
+  const url = new URL(host);
+  if (host !== url.origin || (url.protocol !== 'https:' &&
+      !(url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)))) {
+    throw Error('PIMS_COGNITO_HOST must be an HTTPS origin or an HTTP loopback origin.');
+  }
+  return {
+    host, clientId,
+    issuer: 'https://cognito-idp.' + region + '.amazonaws.com/' + pool,
+    domain: 'https://' + prefix + '.auth.' + region + '.amazoncognito.com'
+  };
+}
+
+export function createServer(login = null) {
   return http.createServer(async (req, res) => {
-    const entry = files.get((req.url ?? '').split('?', 1)[0]);
-    if (!entry || req.method !== 'GET') {
+    const path = (req.url ?? '').split('?', 1)[0];
+    const entry = files.get(path);
+    if (req.method !== 'GET' || (!entry && path !== '/auth.json')) {
       res.writeHead(404).end();
       return;
     }
-    let bytes = await readFile(new URL(entry[0], import.meta.url));
-    if (entry[0] === 'index.html') bytes = bytes.toString('utf8')
-      .replace('127.0.0.1:8080', '127.0.0.1:' + hostPort)
-      .replace('127.0.0.1:4100', '127.0.0.1:' + issuerPort);
+    const bytes = entry ? await readFile(new URL(entry[0], import.meta.url)) : JSON.stringify(login);
     res.writeHead(200, {
-      'Content-Type': entry[1] + '; charset=utf-8',
+      'Content-Type': (entry?.[1] ?? 'application/json') + '; charset=utf-8',
       'Cache-Control': 'no-store',
       'X-Content-Type-Options': 'nosniff',
       'Referrer-Policy': 'no-referrer',

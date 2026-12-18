@@ -1,6 +1,6 @@
 // Match built-in examples by exact release only. Unknown types start in generic JSON mode.
 const fixtures = {
-  'sha256:8b8c538f657ccef2d7da87837f5689e36c2b79174554976a7c8292de72086d1b': {
+  duration: {
     title: 'Duration', kind: 'duration', icon: 'clock',
     base: { seconds: 900 }, input: '+15m', right: '*2', quick: ['+5m', '+15m', '*2', '1h 30m'],
     help: 'Try a relative edit like +5m, a multiplier like *2, or a value like 1h.',
@@ -19,7 +19,7 @@ const fixtures = {
       ['Require manual review', { seconds: 900 }, '+5m', '+15m', { autoResolveConflicts: false }]
     ]
   },
-  'sha256:328f5b001fd29bc6cd142b9f790ea61b52c9f17f30ed956e1ab041e092da6b55': {
+  'tag-set': {
     title: 'TagSet', kind: 'tags', icon: 'tag',
     base: ['study'], input: 'work', right: 'ideas', quick: ['work', 'ideas', 'design', 'urgent'],
     help: 'Enter one tag, or use JSON to add or remove several tags at once.',
@@ -40,15 +40,16 @@ const fixtures = {
   }
 };
 const methods = {
+  describe: ['settings'],
   validate: ['value', 'settings'],
   interpret: ['current', 'input', 'settings'],
   apply: ['current', 'edit'],
   diff: ['previous', 'next'],
-  merge: ['base', 'left', 'right', 'settings']
+  merge: ['base', 'committedEdits', 'proposedEdits', 'settings']
 };
 
 function fixture(item) {
-  return fixtures[item.manifestDigest] ?? {
+  return fixtures[receipt.examples[item.manifestDigest]] ?? {
     title: item.name, icon: 'box', kind: 'generic', base: null, input: null, right: null,
     target: null, edit: null, second: null, quick: [],
     help: 'Enter an input accepted by this release. Use JSON for objects or arrays.',
@@ -59,7 +60,7 @@ function fixture(item) {
 function sampleArgs(item, method) {
   const { base, input, edit, target, second } = fixture(item);
   return {
-    validate: [base, {}], interpret: [base, input, {}], apply: [base, edit],
-    diff: [base, target], merge: [base, edit, second, {}]
+    describe: [{}], validate: [base, {}], interpret: [base, input, {}], apply: [base, edit],
+    diff: [base, target], merge: [base, [edit], [second], {}]
   }[method];
 }

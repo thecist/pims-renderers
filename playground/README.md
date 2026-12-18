@@ -37,14 +37,14 @@ Switch to **Type playground** or append `#types` to the file URL to run the orig
 - **Merge** starts Alice and Bob from the same value. With Duration, `+15m` and `*2` both produce 30 minutes, and the package asks for review. Pick **Examples → Combine two additions** to see an automatic merge. Alice's edit commits first. The playground applies the returned edit to her value.
 - **TagSet** supports a tag as text, or a JSON edit such as `{"kind":"TagsChanged","add":[],"remove":["study"]}`. Try **Examples → Add versus remove** under Merge.
 - **Field settings** lets you change limits, switch off automatic conflict resolution or edit the settings object directly. **Package details** shows its declared schema and the full identity.
-- **API console** takes an argument array for one of `validate`, `interpret`, `apply`, `diff` or `merge`. For example, pass `[{"seconds":1800},{"maxSeconds":1200}]` to Duration's `validate` to get `false`.
+- **API console** takes an argument array for one of `describe`, `validate`, `interpret`, `apply`, `diff` or `merge`. For example, pass `[{"seconds":1800},{"maxSeconds":1200}]` to Duration's `validate` to get `false`.
 - Press **Ctrl + Enter** to run, or **/** to search by displayed name, alias, ID or version. Selecting a history entry repeats that run. The last 30 runs stay in memory until the tab reloads or you clear them.
 
 ## Distinguish releases
 
 The package name is a label. A type's ID comes from its signed creation record. An exact release reference consists of `id`, `version`, `digest` and `manifestDigest`. Both the worker and the host require an exact match. A download location, nickname or short ID never selects executable code.
 
-Click the pencil below a title to give that release a local name. For example, two authors could both publish `duration@1.0.0`. The selector distinguishes their IDs, extends ambiguous prefixes and proposes names such as `duration_b916c74b`. Rename them to `workTime` and `mediaTime`. Same-ID versions can coexist and receive version suffixes when needed. Aliases use JavaScript identifier syntax, are unique in one export, and save by exact pin in browser storage where available. Browser storage for local files may be separate per file, browser or profile. A downloaded binding module is portable.
+Click the pencil below a title to give that release a local name. For example, two authors could both publish `duration@2.0.0`. The selector distinguishes their IDs, extends ambiguous prefixes and proposes names such as `duration_b916c74b`. Rename them to `workTime` and `mediaTime`. Same-ID versions can coexist and receive version suffixes when needed. Aliases use JavaScript identifier syntax, are unique in one export, and save by exact pin in browser storage where available. Browser storage for local files may be separate per file, browser or profile. A downloaded binding module is portable.
 
 **Export bindings** downloads `pims-types.mjs`. It exports frozen references using the chosen aliases. Place it beside your developer script. With the initial bindings, the following uses ordinary JavaScript import aliases.
 
@@ -67,11 +67,11 @@ Use Node.js 24 or newer. Install the locked dependencies in this repository and 
 ```powershell
 npm ci --ignore-scripts
 $hostRoot = Resolve-Path ../PIMS
-$fingerprint = 'sha256:52de3f61b50e84b0f0f4b4bf9cb67fa2c85a46145f4c8ca9975d7978d302a38c'
-node playground/build.mjs --host $hostRoot --fingerprint $fingerprint
+$fingerprint = $env:PIMS_TYPES_FINGERPRINT
+node playground/build.mjs --host $hostRoot --fingerprint $fingerprint --duration $env:DURATION_MANIFEST_DIGEST --tag-set $env:TAG_SET_MANIFEST_DIGEST
 ```
 
-This fingerprint is for the two 1.0.0 releases verified on December 15, 2026. After an intentional installation change, supply the new independently approved fingerprint. The default source is `.pims/types` under the host root. Override it with `--types PATH`. The default output is `PIMS-Type-Playground.html` in the repository root. Use `--out PATH.html` to preserve a previous snapshot.
+Use the independently approved fingerprint of an API 2 installation. The two optional example arguments are exact manifest digests from its verified receipt. Omit both for generic editors. The default source is `.pims/types` under the host root. Override it with `--types PATH`. The default output is `PIMS-Type-Playground.html` in the repository root. Use `--out PATH.html` to preserve a previous snapshot.
 
 The builder uses version 1 of the host’s read-only local tooling API to obtain verified modules and the portable guest driver. It uses this project's locked QuickJS dependencies and checks the WebAssembly digest against the host. The worker executes type calls in fresh runtimes. The page records verification at build time. It does not monitor later changes to the installation.
 
@@ -85,6 +85,6 @@ node playground/tests/browser.mjs --host $hostRoot --fingerprint $fingerprint --
 node playground/tests/simulator-browser.mjs --channel msedge
 ```
 
-The optional browser checks use this repository's Playwright and a local browser. They target the supplied two-package snapshot. The first compares all five operations against the actual registry in a temporary offline browser session and checks aliases, export and the narrow layout. The second exercises all three simulated types, the review and revision flows, retries, field policies, offline edits and mobile layouts. Use `--channel chrome` for Chrome, or omit the channel for Playwright's Chromium.
+The optional browser checks use this repository's Playwright and a local browser. They target the supplied two-package snapshot. The first compares all six operations against the actual registry in a temporary offline browser session and checks aliases, export and the narrow layout. The second exercises all three simulated types, the review and revision flows, retries, field policies, offline edits and mobile layouts. Use `--channel chrome` for Chrome, or omit the channel for Playwright's Chromium.
 
 Third-party license text is embedded in the HTML under **Help → Third-party licenses**.

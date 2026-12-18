@@ -6,7 +6,7 @@ import { parseArgs } from 'node:util';
 import { createHash } from 'node:crypto';
 
 const { values } = parseArgs({ options: Object.fromEntries(
-  ['host', 'types', 'fingerprint', 'out'].map(key => [key, { type: 'string' }])
+  ['host', 'types', 'fingerprint', 'out', 'duration', 'tag-set'].map(key => [key, { type: 'string' }])
 ) });
 if (!values.host || !values.fingerprint) {
   throw new Error('Usage: node build.mjs --host PATH --fingerprint sha256:… [--types DIR] [--out FILE.html]');
@@ -21,6 +21,16 @@ const tooling = await import(pathToFileURL(join(root, 'host/types/tooling.js')))
 if (tooling.version !== 1) throw new Error('Expected host type tooling API 1.');
 const { receipt, releases, sources } = await tooling.snapshot(dir, values.fingerprint);
 if (!receipt.packages.length) throw new Error('Install at least one release first.');
+if (receipt.packages.some(p => p.apiVersion !== '2.0.0')) throw Error('Only type API 2.0.0 is supported.');
+// Select example controls from an explicit, verified digest. Names alone never select a package.
+const examples = {};
+for (const name of ['duration', 'tag-set']) {
+  const digest = values[name];
+  if (!digest) continue;
+  const selected = receipt.packages.find(p => p.manifestDigest === digest && p.name === name);
+  if (!selected) throw Error('Expected a verified manifest digest for ' + name);
+  examples[digest] = name;
+}
 const read = file => readFileSync(file, 'utf8').replaceAll('\r\n', '\n');
 const local = file => read(join(project, file));
 const variant = '@jitl/quickjs-wasmfile-release-sync';
@@ -53,7 +63,7 @@ const parts = {
   STYLE: local('app.css')+'\n'+local('lab.css'),
   LICENSE: read(join(wrapperPath, '../LICENSE')).replaceAll('&', '&amp;').replaceAll('<', '&lt;'),
   WORKER: toBase64(worker),
-  RECEIPT: toBase64(JSON.stringify(receipt)),
+  RECEIPT: toBase64(JSON.stringify({ ...receipt, examples })),
   SCRIPT: js
 };
 const html = local('shell.html').replace(/@@([A-Z]+)@@/g, (_, key) => parts[key]);

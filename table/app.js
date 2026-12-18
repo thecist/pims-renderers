@@ -1,4 +1,6 @@
 import { cellPanel, parseJSON } from './cells.js';
+import { finishSignIn, signInUrl, signOutUrl } from './cognito.js';
+
 const $ = (id) => document.getElementById(id);
 const node = (tag, content) => {
   const element = document.createElement(tag);
@@ -11,7 +13,6 @@ let host = '',
   generation = 0,
   expiryTimer;
 const loopback = (hostname) => ['localhost', '127.0.0.1', '[::1]'].includes(hostname);
-$('address').value = localStorage.getItem('pims.host') || $('address').defaultValue;
 const panel = cellPanel($('cell'), { api, action, node, status, openTable });
 let releases = [];
 function selectType() {
@@ -25,7 +26,8 @@ $('type').onchange = selectType;
 $('role').onchange = () => {
   $('grant').textContent = ({ read: 'Grant read access', propose: 'Allow proposals', review: 'Allow review' })[$('role').value];
 };
-$('demo-link').hidden = !loopback(location.hostname);
+const redirect = location.origin + '/';
+let login;
 
 function status(message, error = false) {
   $('status').textContent = message;
@@ -41,6 +43,9 @@ function disconnect() {
   $('session-expiry').hidden = true;
   $('disconnect').textContent = 'Disconnect';
   $('jwt').value = '';
+  $('account').hidden = true;
+  $('account').open = false;
+  $('subject').textContent = $('username').textContent = '';
   $('workspace').hidden = $('disconnect').hidden = true;
   $('connect').hidden = false;
   $('host-label').textContent = 'Local renderer';
@@ -48,9 +53,21 @@ function disconnect() {
     $(id).replaceChildren();
   status('Disconnected.');
 }
-$('disconnect').onclick = disconnect;
+action($('disconnect'), 'click', async () => {
+  if (!login) return disconnect();
+  const end = api('/v1/session', 'DELETE', undefined, AbortSignal.timeout(5000));
+  disconnect();
+  $('sign-in').disabled = true;
+  status('Signing out…');
+  try {
+    await end;
+  } catch (error) {
+    if (error.status !== 401) sessionStorage.setItem('pims.logoutUnconfirmed', '1');
+  }
+  location.replace(signOutUrl(login, redirect));
+});
 
-async function api(path, method = 'GET', body) {
+async function api(path, method = 'GET', body, signal) {
   const requestToken = token;
   const headers = {};
   if (requestToken) headers.Authorization = 'Bearer ' + requestToken;
@@ -59,6 +76,7 @@ async function api(path, method = 'GET', body) {
   try {
     response = await fetch(host + path, {
       method,
+      signal,
       headers,
       body: body ? JSON.stringify(body) : undefined,
       credentials: 'omit',
@@ -74,10 +92,11 @@ async function api(path, method = 'GET', body) {
   if (!response.ok) {
     if (response.status === 401 && requestToken && requestToken === token) {
       disconnect();
-      throw Error('Your session is no longer valid. Reconnect with a fresh identity token.');
+      throw Error('Your session is no longer valid. Please sign in again.');
     }
     const error = await response.json().catch(() => ({}));
-    throw Error(error.error_description || 'The request failed (' + response.status + ').');
+    throw Object.assign(Error(error.error_description || 'The request failed (' + response.status + ').'),
+      { status: response.status });
   }
   return response.status === 204 ? null : response.json();
 }
@@ -97,7 +116,13 @@ function action(element, event, fn) {
   });
 }
 
+action($('sign-in'), 'click', async () => {
+  status('Opening Cognito…');
+  location.assign(await signInUrl(login, redirect, sessionStorage));
+});
+
 action($('login'), 'submit', async () => {
+  if (login) return;
   const address = new URL($('address').value);
   if (
     address.username ||
@@ -109,11 +134,15 @@ action($('login'), 'submit', async () => {
   ) {
     throw Error('Enter an HTTPS host origin, or use HTTP on loopback for development.');
   }
-  host = address.origin;
+  await connect(address.origin, { jwt: $('jwt').value.trim() });
+});
+
+async function connect(origin, { jwt, username, subject }) {
+  host = origin;
   const session = await api('/v1/token', 'POST', {
     grant_type: 'urn:ietf:params:oauth:grant-type:token-exchange',
     subject_token_type: 'urn:ietf:params:oauth:token-type:jwt',
-    subject_token: $('jwt').value.trim(),
+    subject_token: jwt,
     scope: 'tables:read tables:write grants:manage'
   });
   $('jwt').value = '';
@@ -127,14 +156,24 @@ action($('login'), 'submit', async () => {
   clearTimeout(expiryTimer);
   expiryTimer = setTimeout(() => {
     expiry.textContent = 'Sign in again to continue.';
-    $('disconnect').textContent = 'Reconnect';
+    if (!login) $('disconnect').textContent = 'Reconnect';
   }, lifetime);
-  localStorage.setItem('pims.host', host);
+  if (login) {
+    $('account').hidden = false;
+    $('username').textContent = username;
+    $('subject').textContent = subject;
+    $('disconnect').textContent = 'Sign out';
+  } else {
+    localStorage.setItem('pims.host', host);
+  }
   $('host-label').textContent = host;
   $('connect').hidden = true;
   $('workspace').hidden = $('disconnect').hidden = false;
   const loginToken = token;
-  const catalog = await api('/v1/types').catch(() => null);
+  const catalog = await api('/v1/types').catch(error => {
+    if (error.status === 404) return null;
+    throw error;
+  });
   if (loginToken !== token) return;
   releases = catalog?.packages?.filter(p => p.apiVersion === '2.0.0') ?? [];
   $('type').replaceChildren(new Option('Text',''));
@@ -145,8 +184,35 @@ action($('login'), 'submit', async () => {
   $('type-picker').hidden = !releases.length;
   selectType();
   await refresh();
-  status('Connected.');
-});
+  if (token) status(login ? 'Signed in as ' + username + '.' : 'Connected.');
+}
+
+async function start() {
+  const params = new URLSearchParams(location.search);
+  const callback = params.has('code') || params.has('error') || params.has('state');
+  if (callback) history.replaceState(null, '', '/');
+  const response = await fetch('/auth.json', { cache: 'no-store', redirect: 'error' });
+  if (!response.ok) throw Error('Could not load the sign-in settings.');
+  login = await response.json();
+  $('managed').hidden = !login;
+  $('login').hidden = !!login;
+  if (!login) {
+    $('address').value = localStorage.getItem('pims.host') || '';
+  } else {
+    $('destination').textContent = 'PIMS host · ' + login.host;
+    if (sessionStorage.getItem('pims.logoutUnconfirmed')) {
+      sessionStorage.removeItem('pims.logoutUnconfirmed');
+      status('Signed out here. The host could not confirm sign-out. The old session may last up to 15 minutes.', true);
+    }
+    if (callback) {
+      status('Completing sign-in…');
+      const identity = await finishSignIn(login, redirect, params, sessionStorage);
+      await connect(login.host, identity);
+      return;
+    }
+  }
+  $('connect').hidden = false;
+}
 
 async function refresh(preferred = active?.id ?? localStorage.getItem('pims.table.' + host)) {
   const turn = ++generation;
@@ -363,4 +429,12 @@ action($('grant-form'), 'submit', async () => {
   await api('/v1/tables/' + id + '/grants', 'PUT', { subject: $('recipient').value.trim(),
     ...($('role-label').hidden ? {} : { permission }) });
   await refreshAfterWrite(permission === 'read' ? 'Read access granted.' : 'Permission saved.', () => openTable(id));
+});
+
+window.addEventListener('pageshow', (event) => {
+  if (event.persisted && login) location.reload();
+});
+start().catch(error => {
+  if (login && !token) $('connect').hidden = false;
+  status(error.message, true);
 });

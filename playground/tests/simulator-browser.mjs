@@ -1,15 +1,18 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { parseArgs } from 'node:util';
+import { pathToFileURL } from 'node:url';
 
-const {values}=parseArgs({options:{channel:{type:'string'}}});
+const {values}=parseArgs({options:{channel:{type:'string'},html:{type:'string'}}});
 const browser=await chromium.launch({headless:true,channel:values.channel,args:['--disable-background-networking']});
 try {
   const page=await browser.newPage({offline:true});
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   page.setDefaultTimeout(6000);
-  await page.goto(new URL('../../PIMS-Type-Playground.html#collaboration',import.meta.url).href);
+  const file=values.html ? pathToFileURL(values.html) : new URL('../../PIMS-Type-Playground.html',import.meta.url);
+  file.hash='collaboration';
+  await page.goto(file.href);
   const alice='[data-actor="Alice"] ',bob='[data-actor="Bob"] ';
   const $=s=>page.locator(s).first();
   const idle=async()=>page.waitForSelector('#lab[aria-busy="false"] .actor');
