@@ -14,7 +14,7 @@ let host = '',
   generation = 0,
   expiryTimer;
 const loopback = (hostname) => ['localhost', '127.0.0.1', '[::1]'].includes(hostname);
-const panel = cellPanel($('cell'), { api, action, node, status, openTable,
+const panel = cellPanel($('cell'), { api, action, node, status, openTable, refreshAfterWrite,
   supported: field => !!field.typeRef?.pin && !!editorFor(field, releases) });
 let releases = [], operatorPins = [];
 function selectType() {

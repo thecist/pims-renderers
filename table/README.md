@@ -58,7 +58,7 @@ Sign in with Cognito and use verified subject IDs for sharing. Each account can 
 4. Submit two proposals from the same version. Approve one and compare the other preview with its original proposal. For a conflict on a present value, select the current value, the exact submitted value or an offered type choice. Enter different work as a new proposal. A returned or partial revision requires explicit resubmission.
 5. Grant the second subject read access in Sharing. That account can inspect committed values. Only owners can write, submit or decide. Neither rows nor tables can be deleted until recovery and retention are designed.
 
-The host handles type execution and authorization. This first UI takes JSON values and ordered JSON instructions. It requires manual refresh. Drafts and the queue are kept in memory for the connected session and are cleared on disconnect or page reload. The separate offline playground remains independent.
+The host handles type execution and authorization. This first UI takes JSON values and ordered JSON instructions. It requires manual refresh. Drafts and the queue are kept in memory for the connected session and are cleared on disconnect or page reload. You can revise only the latest eligible submission. If a write succeeds and the following refresh requires sign-in, the status confirms the saved action. Sign in again to inspect it before sending any further edits. The separate offline playground remains independent.
 
 ## Supported editors
 

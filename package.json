@@ -10,7 +10,7 @@
     "start": "node table/serve.js",
     "renderer": "node table/serve.js",
     "playground:build": "node playground/build.mjs",
-    "test:browser": "node --test table/editor.browser.js",
+    "test:browser": "node --test table/editor.browser.js table/workflow.browser.js",
     "test": "node --test table/*.test.js playground/tests/*.test.mjs"
   },
   "devDependencies": {
