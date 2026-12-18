@@ -10,7 +10,7 @@ Only one process can use the selected callback port. If the previous combined de
 
 ## Development
 
-The [typed cell walkthrough](table/README.md#review-a-typed-cell) covers API 2 discovery, field setup, queued edits and review. The table client still works with the original text-only host.
+The [typed cell walkthrough](table/README.md#review-a-typed-cell) covers API 2 discovery, field setup, queued edits and review. The table client limits editing to recognized releases and built-in text. Direct grants are read-only. Owners may approve their own submissions. Recovery and deletion policy are still under review, so row and table deletion are disabled.
 
 ```sh
 npm ci --ignore-scripts

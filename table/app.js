@@ -1,3 +1,4 @@
+import { editorFor, editableReleases, rowValues } from './editors.js';
 import { cellPanel, parseJSON } from './cells.js';
 import { finishSignIn, signInUrl, signOutUrl } from './cognito.js';
 
@@ -13,8 +14,9 @@ let host = '',
   generation = 0,
   expiryTimer;
 const loopback = (hostname) => ['localhost', '127.0.0.1', '[::1]'].includes(hostname);
-const panel = cellPanel($('cell'), { api, action, node, status, openTable });
-let releases = [];
+const panel = cellPanel($('cell'), { api, action, node, status, openTable,
+  supported: field => !!field.typeRef?.pin && !!editorFor(field, releases) });
+let releases = [], operatorPins = [];
 function selectType() {
   const item = releases.find(p => p.manifestDigest === $('type').value);
   for (const id of ['options', 'approval-label', 'required-label', 'schema-info']) $(id).hidden = !item;
@@ -23,9 +25,6 @@ function selectType() {
   $('required').checked = false;
 }
 $('type').onchange = selectType;
-$('role').onchange = () => {
-  $('grant').textContent = ({ read: 'Grant read access', propose: 'Allow proposals', review: 'Allow review' })[$('role').value];
-};
 const redirect = location.origin + '/';
 let login;
 
@@ -175,12 +174,11 @@ async function connect(origin, { jwt, username, subject }) {
     throw error;
   });
   if (loginToken !== token) return;
-  releases = catalog?.packages?.filter(p => p.apiVersion === '2.0.0') ?? [];
+  releases = editableReleases(catalog?.packages ?? [], operatorPins);
   $('type').replaceChildren(new Option('Text',''));
   for (const p of releases) {
     $('type').add(new Option(p.name + ' ' + p.version + ' · ' + p.id.slice(7,15), p.manifestDigest));
   }
-  $('role-label').hidden = !catalog;
   $('type-picker').hidden = !releases.length;
   selectType();
   await refresh();
@@ -194,6 +192,9 @@ async function start() {
   const response = await fetch('/auth.json', { cache: 'no-store', redirect: 'error' });
   if (!response.ok) throw Error('Could not load the sign-in settings.');
   login = await response.json();
+  const editors = await fetch('/editors.json', { cache: 'no-store', redirect: 'error' });
+  if (!editors.ok) throw Error('Could not load editor pins.');
+  operatorPins = await editors.json();
   $('managed').hidden = !login;
   $('login').hidden = !!login;
   if (!login) {
@@ -259,12 +260,10 @@ async function openTable(id) {
   for (const button of $('tables').children)
     button.setAttribute('aria-current', String(button.dataset.id === id));
   $('table-title').textContent = table.name;
-  $('permission').textContent = ({owner:'Owner', propose:'Can propose', review:'Can review'})[table.access] ?? 'Read only';
-  $('role').value = 'read';
-  $('role').onchange();
+  $('permission').textContent = table.access === 'owner' ? 'Owner' : 'Read only';
   $('type').value = '';
   selectType();
-  $('delete-table').hidden = $('add-field').hidden = $('sharing').hidden = table.access !== 'owner';
+  $('add-field').hidden = $('sharing').hidden = table.access !== 'owner';
   $('field-name').value = $('recipient').value = '';
   renderRows(table, data.rows);
   renderGrants(table, grants);
@@ -295,6 +294,7 @@ action($('add-field'), 'submit', async () => {
   const id = active.id;
   const body = { name: $('field-name').value.trim() };
   const release = releases.find(p => p.manifestDigest === $('type').value);
+  if ($('type').value && !release) throw Error('Unsupported field type.');
   if (release) {
     const { id, version, digest, manifestDigest } = release;
     body.binding = { pin: { id, version, digest, manifestDigest },
@@ -302,19 +302,6 @@ action($('add-field'), 'submit', async () => {
   }
   await api('/v1/tables/' + id + '/fields', 'POST', body);
   await refreshAfterWrite('Field added.', () => openTable(id));
-});
-
-action($('delete-table'), 'click', async () => {
-  const table = active;
-  if (!confirm('Permanently delete “' + table.name + '” and all its rows, fields, views and sharing grants?')) return;
-  await api('/v1/tables/' + table.id, 'DELETE');
-  if (!token) return;
-  if (active?.id === table.id) {
-    active = null;
-    $('detail').hidden = true;
-    localStorage.removeItem('pims.table.' + host);
-  }
-  await refreshAfterWrite('Table deleted.', () => refresh());
 });
 
 function renderRows(table, rows) {
@@ -330,9 +317,10 @@ function renderRows(table, rows) {
   if (!table.fields.length) head.append(node('th', 'Row'));
   for (const field of table.fields) {
     const th = node('th', field.name);
-    if (field.typeRef.pin) {
-      const release = releases.find(p => p.manifestDigest === field.typeRef.pin.manifestDigest);
-      th.append(node('small', (release?.name ?? 'JSON') + ' · ' + field.typeRef.pin.version +
+    const editor = editorFor(field, releases);
+    if (!editor) th.append(node('small','Unsupported type · read only'));
+    else if (editor !== 'text') {
+      th.append(node('small', editor + ' · ' + field.typeRef.pin.version +
         (field.typeRef.required ? ' · required' : '')));
     }
     head.append(th);
@@ -342,11 +330,17 @@ function renderRows(table, rows) {
   function rowEditor(row, index) {
     const tr = body.insertRow(),
       inputs = new Map();
+    const blocked = !row && table.fields.some(f => !editorFor(f, releases) && f.typeRef?.required);
     if (!table.fields.length) tr.insertCell().textContent = String(index + 1);
     for (const field of table.fields) {
       const td = tr.insertCell(),
         value = row?.values[field.id] ?? '';
-      if (row && field.typeRef.pin) {
+      const editor = editorFor(field, releases);
+      if (!editor) {
+        td.textContent = !row && field.typeRef?.required ? 'Required · use a supported renderer' : 'Read only';
+        continue;
+      }
+      if (row && editor !== 'text') {
         const label = Object.hasOwn(row.values,field.id) ? JSON.stringify(row.values[field.id]) : 'Empty';
         const inspect = node('button', label);
         inspect.className = 'cell-value';
@@ -362,7 +356,6 @@ function renderRows(table, rows) {
       const input = node('input');
       input.value = value;
       if (field.typeRef.pin) {
-        input.dataset.typed = 'true';
         input.required = field.typeRef.required;
         input.placeholder = 'Initial JSON value';
       }
@@ -375,35 +368,14 @@ function renderRows(table, rows) {
     const button = node('button', row ? 'Save changes' : 'Add row');
     button.className = row ? 'secondary' : '';
     const actions = tr.insertCell();
-    if (inputs.size) actions.append(button);
+    if (inputs.size && !blocked) actions.append(button);
     action(button, 'click', async () => {
-      const values = {};
-      for (const [id, input] of inputs) {
-        if (input.dataset.typed) {
-          if (input.value.trim()) values[id] = parseJSON(input.value);
-          else if (input.required) throw Error('Supply all required values as JSON.');
-          continue;
-        }
-        if (!row || input.value !== (row.values[id] ?? '')) values[id] = input.value;
-      }
+      const values = rowValues(table.fields,inputs,row,releases);
       if (row && !Object.keys(values).length) return status('No edits to save.');
       const base = '/v1/tables/' + table.id + '/rows';
       await api(row ? base + '/' + row.id : base, row ? 'PATCH' : 'POST', { values });
       await refreshAfterWrite(row ? 'Changes saved.' : 'Row added.', () => openTable(table.id));
     });
-    if (row) {
-      const remove = node('button', 'Delete row');
-      remove.className = 'delete';
-      remove.setAttribute('aria-label', 'Delete row ' + (index + 1));
-      actions.append(remove);
-      action(remove, 'click', async () => {
-        if (!confirm('Permanently delete row ' + (index + 1) + ' from “' + table.name + '”?')) return;
-        await api('/v1/tables/' + table.id + '/rows/' + row.id, 'DELETE');
-        if (active?.id === table.id) {
-          await refreshAfterWrite('Row deleted.', () => openTable(table.id));
-        }
-      });
-    }
   }
   rows.forEach(rowEditor);
   if (owner && table.fields.length) rowEditor(null, rows.length);
@@ -415,7 +387,7 @@ function renderGrants(table, grants) {
     const li = node('li'),
       revoke = node('button', 'Revoke');
     revoke.setAttribute('aria-label', 'Revoke ' + grant.subject);
-    li.append(node('span', grant.subject + ' · ' + (grant.permission ?? 'read')), revoke);
+    li.append(node('span', grant.subject + ' · read'), revoke);
     $('grants').append(li);
     action(revoke, 'click', async () => {
       await api('/v1/tables/' + table.id + '/grants/' + grant.id, 'DELETE');
@@ -425,10 +397,8 @@ function renderGrants(table, grants) {
 }
 action($('grant-form'), 'submit', async () => {
   const id = active.id;
-  const permission = $('role').value;
-  await api('/v1/tables/' + id + '/grants', 'PUT', { subject: $('recipient').value.trim(),
-    ...($('role-label').hidden ? {} : { permission }) });
-  await refreshAfterWrite(permission === 'read' ? 'Read access granted.' : 'Permission saved.', () => openTable(id));
+  await api('/v1/tables/' + id + '/grants', 'PUT', { subject: $('recipient').value.trim() });
+  await refreshAfterWrite('Read access granted.', () => openTable(id));
 });
 
 window.addEventListener('pageshow', (event) => {

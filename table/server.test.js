@@ -8,8 +8,11 @@ test('the table UI serves its own assets without a host or database', async t =>
   t.after(() => server.close());
   const origin = 'http://127.0.0.1:' + server.address().port;
   assert.equal(await (await fetch(origin + '/auth.json')).json(), null);
+  assert.deepEqual(await (await fetch(origin + '/editors.json')).json(), []);
+  const page = await (await fetch(origin + '/')).text();
+  assert.doesNotMatch(page, /Delete (row|table)|value="(review|propose)"/);
   for (const [path, mime] of [['/', 'text/html'], ['/app.js', 'text/javascript'],
-    ['/cells.js', 'text/javascript'], ['/cognito.js', 'text/javascript'], ['/style.css', 'text/css']]) {
+    ['/editors.js', 'text/javascript'], ['/cells.js', 'text/javascript'], ['/cognito.js', 'text/javascript'], ['/style.css', 'text/css']]) {
     const response = await fetch(origin + path);
     assert.equal(response.status, 200);
     assert(response.headers.get('content-type').startsWith(mime));

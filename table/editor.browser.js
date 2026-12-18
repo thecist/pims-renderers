@@ -1,0 +1,75 @@
+// Local test fixture only. The browser does not contact an external issuer or a live workspace.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright';
+import {createServer} from './server.js';
+import {supported} from './editors.js';
+
+test('RENDER-01 unknown pins cannot expose data or acquire write controls, even with a familiar name',async t=>{
+  const server=createServer();
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  t.after(()=>server.close());
+  const origin='http://127.0.0.1:'+server.address().port;
+  const browser=await chromium.launch({channel:process.env.PIMS_BROWSER_CHANNEL || undefined});
+  t.after(()=>browser.close());
+  const page=await browser.newPage();
+  page.setDefaultTimeout(8000);
+  const pin={...supported[0],name:'duration',apiVersion:'2.0.0',settingsSchema:{}};
+  const stranger={...pin,digest:'sha256:'+'4'.repeat(64),manifestDigest:'sha256:'+'5'.repeat(64)};
+  const table={id:'T',name:'Policy test',access:'owner',fields:[
+    {id:'title',name:'Title',typeRef:{id:'pims.text',version:'1.0.0'}},
+    {id:'known',name:'Time',typeRef:{pin,required:false}},
+    {id:'unknown',name:'Private',typeRef:{pin:stranger,required:false,settings:{hidden:'unsafe-config'}}}]};
+  const writes=[];
+  await page.route(origin+'/v1/**',async route=>{
+    const req=route.request(), path=new URL(req.url()).pathname;
+    const send=json=>route.fulfill({json});
+    if (path==='/v1/token') return send({access_token:'automated-fixture',expires_in:900});
+    if (req.method()!=='GET') {writes.push([req.method(),path,req.postDataJSON()]);return send({});}
+    if (path==='/v1/types') return send({packages:[pin,stranger]});
+    if (path==='/v1/tables') return send({workspace:{name:'Fixture'},tables:[table]});
+    if (path==='/v1/tables/T') return send(table);
+    if (path.endsWith('/grants')) return send({grants:[]});
+    if (path.endsWith('/rows')) return send({rows:[{id:'R',values:{title:'Bio',known:{seconds:1},
+      unknown:{secret:'unsafe-value'}}}]});
+    if (path.endsWith('/cells/known')) return send({state:{present:true,value:{seconds:1}},
+      version:1,history:[],proposals:[{proposalId:'P',revision:1,mine:true,author:{subject:'owner'},
+        submission:{kind:'edit',request:{baseVersion:1,inputs:['+1m']},proposed:{present:true,value:{seconds:61}}},
+        preview:{kind:'NeedsReview',reason:'Conflict',choices:[{id:'one',label:'Offered',candidate:{present:true,value:{seconds:61}}}]}}]});
+    writes.push(['unexpected',path]);return route.abort();
+  });
+  await page.goto(origin);
+  await page.locator('#address').fill(origin);
+  await page.locator('#jwt').fill('automated-fixture');
+  await page.locator('#login button').click();
+  const button=name=>page.getByRole('button',{name,exact:true});
+  await button('Open Time row 1').waitFor();
+  assert.equal(await button('Open Private row 1').count(),0);
+  assert.equal(await page.getByLabel('New Private').count(),0);
+  assert.equal(await page.locator('#type option').count(),2);
+  assert.doesNotMatch(await page.locator('body').innerText(),/unsafe-value|unsafe-config/);
+  await page.getByLabel('New Title').fill('Example');
+  await button('Add row').click();
+  await page.getByText('Row added.',{exact:true}).waitFor();
+  assert.deepEqual(writes,[['POST','/v1/tables/T/rows',{values:{title:'Example'}}]]);
+  table.fields[2].typeRef.required=true;
+  await button('Policy test').click();
+  await page.getByText('Required · use a supported renderer').waitFor();
+  assert.equal(await button('Add row').count(),0);
+  await button('Open Time row 1').click();
+  await button('Queue revision').waitFor();
+  for(const name of ['Queue clear','Revise locally','Keep current value','Accept proposed value']) {
+    assert.equal(await button(name).count(),1);
+  }
+  assert.equal(await button('Choose replacement').count(),0);
+  assert.equal(await page.getByRole('button',{name:/^Offered/}).count(),1);
+  assert.equal(await page.locator('#delete-table,#role').count(),0);
+  await button('Revise locally').click();
+  await page.getByText('Local draft · base v1',{exact:true}).waitFor();
+  assert.equal(writes.length,1);
+  await button('Accept proposed value').click();
+  await page.getByText('Decision recorded.',{exact:true}).waitFor();
+  assert.deepEqual(writes[1],['POST','/v1/tables/T/rows/R/cells/known/decisions',
+    {proposalId:'P', revision:1, headVersion:1, action:'acceptProposed'}]);
+  assert.equal(writes.length,2);
+});

@@ -54,10 +54,19 @@ Sign in with Cognito and use verified subject IDs for sharing. Each account can 
 
 1. Use a host with an installed API 2 package. As the owner create a table and select a release under **Field type**. With Duration try settings `{"maxSeconds":7200}`, manual approval and a required field. Add required fields before creating any rows.
 2. Enter `{"seconds":900}` for the initial value and add the row. A blank optional input leaves the cell empty. JSON `null` is a value if the type accepts it.
-3. In Sharing, allow a second subject to propose. Connect as that subject in a separate window and open the cell. Enter `["+5m"]`, queue the revision and try typing `["+7m"]` before submitting the queue. The second edit stays in a local draft.
-4. As the owner, open or refresh the cell. Check the proposed and reconciled values before approving. The author can withdraw work or revise it locally. A returned or partial proposal needs an explicit new submission. To test stale edits, submit two proposals based on the same version and approve them one by one.
+3. As owner, open the cell, enter `["+5m"]` and queue the revision. Try typing `["+7m"]` before submitting the queue. The second edit stays in a local draft. Approve the first submission under your own account.
+4. Submit two proposals from the same version. Approve one and compare the other preview with its original proposal. For a conflict on a present value, select the current value, the exact submitted value or an offered type choice. Enter different work as a new proposal. A returned or partial revision requires explicit resubmission.
+5. Grant the second subject read access in Sharing. That account can inspect committed values. Only owners can write, submit or decide. Neither rows nor tables can be deleted until recovery and retention are designed.
 
 The host handles type execution and authorization. This first UI takes JSON values and ordered JSON instructions. It requires manual refresh. Drafts and the queue are kept in memory for the connected session and are cleared on disconnect or page reload. The separate offline playground remains independent.
+
+## Supported editors
+
+The built-in text editor and the exact signed Duration and TagSet 2.0.0 pins in [editors.js](editors.js) are recognized. All four pin components and the verified catalog entry must agree. An unfamiliar type displays a read-only placeholder. Its raw value, settings and edit panel stay hidden. An unknown optional field is omitted on row creation. A required one blocks creation. A supported sibling field remains usable.
+
+To test an independently reviewed build of these same editors, the renderer operator can set `PIMS_RENDERER_EDITORS` to a JSON array. Each element must include `editor` (`duration` or `tag-set`), `id`, `version`, `digest` and `manifestDigest` from a trusted pin. These are public settings. Do not derive them from an unfamiliar host's catalog. This setting cannot change any stored binding or host permission.
+
+Run `npm test` and `npm run test:browser` from the repository root. The latter uses Playwright with local fixture data. Install Chromium with `npx playwright install chromium` or set `PIMS_BROWSER_CHANNEL=msedge` for installed Edge.
 
 ## Other trusted issuers
 

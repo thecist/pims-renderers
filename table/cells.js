@@ -17,7 +17,7 @@ export function queueRevision(draft) {
 
 const display = state => state.present ? JSON.stringify(state.value) : 'Empty';
 
-export function cellPanel(root, { api, action, node, status, openTable }) {
+export function cellPanel(root, { api, action, node, status, openTable, supported }) {
   const drafts = new Map();
   let ticket = 0;
   function close() {
@@ -30,21 +30,25 @@ export function cellPanel(root, { api, action, node, status, openTable }) {
     drafts.clear();
   }
   async function show(table, rowId, field) {
+    if (!field || !supported(field)) {
+      close();
+      status('This type is read-only in this renderer.');
+      return;
+    }
     const turn = ++ticket;
     const path = '/v1/tables/' + table.id + '/rows/' + rowId + '/cells/' + field.id;
     const cell = await api(path);
-    if (turn !== ticket) return;
+    if (turn !== ticket || !supported(field)) return;
     const local = drafts.get(path) ?? {};
     drafts.set(path, local);
     const { version, state, proposals } = cell;
-    const canEdit = ['owner','propose'].includes(table.access);
-    const review = ['owner','review'].includes(table.access);
+    const canEdit = table.access === 'owner';
     root.replaceChildren();
     root.hidden = false;
     function button(parent, label, fn) {
       const b = node('button',label);
       b.type = 'button';
-      action(b,'click',async () => { if (ticket === turn) await fn(); });
+      action(b,'click',async () => { if (ticket === turn && supported(field)) await fn(); });
       parent.append(b);
     }
     function detail(parent, label, data) {
@@ -137,16 +141,14 @@ export function cellPanel(root, { api, action, node, status, openTable }) {
         button(article,'Revise locally',() => startDraft({proposalId:p.proposalId, revision:p.revision+1},
           restored === undefined ? '' : JSON.stringify(restored)));
       }
-      if (!decision && !p.mine && review) {
+      if (!decision && canEdit) {
         if (preview.candidate) button(article,preview.kind==='Partial' ? 'Approve partial' : 'Approve',() => decide('approve'));
         for (const choice of preview.choices ?? []) {
           button(article,choice.label + ' · ' + display(choice.candidate),() => decide('choose',{choiceId:choice.id}));
         }
         if (preview.kind === 'NeedsReview' && state.present && submission.kind === 'edit') {
-          button(article,'Choose replacement',() => {
-            const raw = prompt('Replacement value as JSON',display(submission.proposed));
-            if (raw !== null) return decide('replace',{target:parseJSON(raw)});
-          });
+          button(article,'Keep current value',() => decide('keep'));
+          button(article,'Accept proposed value',() => decide('acceptProposed'));
         }
         button(article,'Return to author',() => decide('return'));
         button(article,'Reject',() => decide('reject'));
