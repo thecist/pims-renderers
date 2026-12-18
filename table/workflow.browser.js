@@ -1,0 +1,114 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
+import { createServer } from './server.js';
+import { supported } from './editors.js';
+
+// Everything, including the identity and all writes, is local to this fixture.
+test('owner workflow with independent cell and session responses', async t => {
+  const server = createServer();
+  await new Promise(resolve => server.listen(0,'127.0.0.1',resolve));
+  t.after(() => server.close());
+  const origin = 'http://127.0.0.1:' + server.address().port;
+  const browser = await chromium.launch({channel:process.env.PIMS_BROWSER_CHANNEL || undefined});
+  t.after(() => browser.close());
+  const pin = {...supported[0],name:'duration',apiVersion:'2.0.0',settingsSchema:{}};
+  const table = {id:'T',name:'Trial',access:'owner',
+    fields:[{id:'D',name:'Time',typeRef:{pin,required:false}}]};
+  const state = {present:true,value:{seconds:60}};
+  const receipt = {proposalId:'existing', revision:1, mine:true, author:{subject:'owner'},
+    submission:{kind:'edit',request:{baseVersion:1,inputs:['+1m']},proposed:state},
+    preview:{kind:'Apply',candidate:state}};
+  async function fixture(t, proposals = [], expire = false) {
+    const page = await browser.newPage();
+    t.after(() => page.close());
+    page.setDefaultTimeout(6000);
+    const writes = [];
+    await page.route(origin+'/v1/**', async route => {
+      const request = route.request();
+      const path = new URL(request.url()).pathname;
+      const send = json => route.fulfill({json});
+      if (path === '/v1/token') return send({access_token:'isolated',expires_in:900});
+      if (request.method() === 'POST') {
+        writes.push(request.postDataJSON());
+        return send({});
+      }
+      if (expire && writes.length) return route.fulfill({status:401,json:{}});
+      if (path === '/v1/types') return send({packages:[pin]});
+      if (path === '/v1/tables') return send({workspace:{name:'Fixture'},tables:[table]});
+      if (path === '/v1/tables/T') return send(table);
+      if (path.endsWith('/grants')) return send({grants:[]});
+      if (path.endsWith('/rows')) return send({rows:[{id:'R',values:{D:state.value}}]});
+      if (path.endsWith('/cells/D')) return send({state,version:1,history:[],proposals});
+      throw Error('Unexpected route '+path);
+    });
+    await page.goto(origin);
+    await page.locator('#address').fill(origin);
+    await page.locator('#jwt').fill('isolated');
+    await page.locator('#login button').click();
+    const button = name => page.getByRole('button',{name,exact:true});
+    await button('Open Time row 1').click();
+    const input = page.locator('#cell textarea');
+    await input.waitFor();
+    return {page,button,input,writes};
+  }
+
+  await t.test('REVIEW-03 immediate typing after queue survives and the submission is unchanged', async t => {
+    const {page,button,input,writes} = await fixture(t);
+    await input.fill('["+5m"]');
+    // Type in the visible editor before any follow-up network round trip can finish.
+    await page.evaluate(() => {
+      Array.from(document.querySelectorAll('#cell button')).find(b=>b.textContent==='Queue revision').click();
+      const editor = document.querySelector('#cell textarea');
+      editor.value = '["+7m"]';
+      editor.dispatchEvent(new Event('input',{bubbles:true}));
+    });
+    await button('Submit queued revision').waitFor();
+    assert.equal(await input.inputValue(),'["+7m"]');
+    await button('Submit queued revision').click();
+    await page.getByText('Revision submitted for review.',{exact:true}).waitFor();
+    assert.deepEqual(writes.map(w=>w.inputs),[['+5m']]);
+    assert.equal(await input.inputValue(),'["+7m"]');
+  });
+
+  await t.test('REVIEW-02 only the latest open revision can be revised', async t => {
+    for (const outcome of ['return','partial']) {
+      const {button,writes} = await fixture(t,[{...receipt,revision:2,decision:{outcome:'applied'}},
+        {...receipt,decision:{outcome}}]);
+      assert.equal(await button('Revise locally').count(),0);
+      assert.deepEqual(writes,[]);
+    }
+  });
+
+  await t.test('REVIEW-03 queue clear consumes a revision identity only once', async t => {
+    const {page,button,input,writes} = await fixture(t,[receipt]);
+    await button('Revise locally').click();
+    await page.waitForFunction(()=>document.querySelector('#cell textarea')?.value==='["+1m"]');
+    await button('Queue clear').click();
+    await button('Submit queued revision').click();
+    await page.getByText('Revision submitted for review.',{exact:true}).waitFor();
+    assert.deepEqual(writes,[{proposalId:'existing',revision:2,baseVersion:1,clear:true}]);
+    await input.fill('["+4m"]');
+    await button('Queue revision').click();
+    await button('Submit queued revision').click();
+    await page.waitForFunction(()=>document.querySelector('#cell textarea') && document.querySelector('#status')?.textContent==='Revision submitted for review.' && !document.body.innerText.includes('Submit queued revision'));
+    assert.equal(writes.length,2);
+    assert.notEqual(writes[1].proposalId,'existing');
+    assert.equal(writes[1].revision,1);
+  });
+
+  for (const action of ['submit','approve']) {
+    await t.test('AUTH-03 '+action+' is acknowledged when the next read returns 401', async t => {
+      const {page,button,input,writes} = await fixture(t,action==='submit' ? [] : [receipt],true);
+      if (action==='submit') {
+        await input.fill('["+1m"]');
+        await button('Queue revision').click();
+        await button('Submit queued revision').click();
+      } else await button('Approve').click();
+      await page.getByText(/Please sign in again/).waitFor();
+      assert.equal(writes.length,1);
+      const message = await page.locator('#status').innerText();
+      assert.match(message,action==='submit' ? /Revision submitted for review/ : /Decision recorded/);
+    });
+  }
+});
