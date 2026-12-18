@@ -10,6 +10,8 @@ Only one process can use port 4173. If the previous combined demo is still runni
 
 ## Development
 
+The [typed cell walkthrough](table/README.md#review-a-typed-cell) covers API 2 discovery, field setup, queued edits and review. The table client still works with the original text-only host.
+
 ```sh
 npm ci --ignore-scripts
 npm test

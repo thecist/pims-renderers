@@ -22,6 +22,17 @@ npm run renderer
 
 This starts a static file server using Node's built-in modules. Keep the terminal open while using it. Choose one startup method per port.
 
+## Review a typed cell
+
+The server accepts `PIMS_DEMO_HOST_PORT` and `PIMS_DEMO_ISSUER_PORT` to set the suggested loopback endpoints. The browser remembers a previously chosen host. Verify the address before connecting. Local example tokens are for development only.
+
+1. Connect to a host with an installed API 2 package. As the owner create a table and select a release under **Field type**. With Duration try settings `{"maxSeconds":7200}`, manual approval and a required field. Add required fields before creating any rows.
+2. Enter `{"seconds":900}` for the initial value and add the row. A blank optional input leaves the cell empty. JSON `null` is a value if the type accepts it.
+3. In Sharing, allow a second subject to propose. Connect as that subject in a separate window and open the cell. Enter `["+5m"]`, queue the revision and try typing `["+7m"]` before submitting the queue. The second edit stays in a local draft.
+4. As the owner, open or refresh the cell. Check the proposed and reconciled values before approving. The author can withdraw work or revise it locally. A returned or partial proposal needs an explicit new submission. To test stale edits, submit two proposals based on the same version and approve them one by one.
+
+The host handles type execution and authorization. This first UI takes JSON values and ordered JSON instructions. It requires manual refresh. Drafts and the queue are kept in memory for the connected session and are cleared on disconnect or page reload. The separate offline playground remains independent.
+
 ## Connect to a host
 
 1. Open the [renderer](http://127.0.0.1:4173/). The connection screen works even before a host is running.

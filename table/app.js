@@ -1,3 +1,4 @@
+import { cellPanel, parseJSON } from './cells.js';
 const $ = (id) => document.getElementById(id);
 const node = (tag, content) => {
   const element = document.createElement(tag);
@@ -10,7 +11,20 @@ let host = '',
   generation = 0,
   expiryTimer;
 const loopback = (hostname) => ['localhost', '127.0.0.1', '[::1]'].includes(hostname);
-$('address').value = localStorage.getItem('pims.host') || 'http://127.0.0.1:8080';
+$('address').value = localStorage.getItem('pims.host') || $('address').defaultValue;
+const panel = cellPanel($('cell'), { api, action, node, status, openTable });
+let releases = [];
+function selectType() {
+  const item = releases.find(p => p.manifestDigest === $('type').value);
+  for (const id of ['options', 'approval-label', 'required-label', 'schema-info']) $(id).hidden = !item;
+  $('schema').textContent = item ? JSON.stringify(item.settingsSchema, null, 2) : '';
+  $('settings').value = '{}';
+  $('required').checked = false;
+}
+$('type').onchange = selectType;
+$('role').onchange = () => {
+  $('grant').textContent = ({ read: 'Grant read access', propose: 'Allow proposals', review: 'Allow review' })[$('role').value];
+};
 $('demo-link').hidden = !loopback(location.hostname);
 
 function status(message, error = false) {
@@ -19,6 +33,8 @@ function status(message, error = false) {
 }
 function disconnect() {
   ++generation;
+  panel.reset();
+  releases = [];
   clearTimeout(expiryTimer);
   token = '';
   active = null;
@@ -117,6 +133,17 @@ action($('login'), 'submit', async () => {
   $('host-label').textContent = host;
   $('connect').hidden = true;
   $('workspace').hidden = $('disconnect').hidden = false;
+  const loginToken = token;
+  const catalog = await api('/v1/types').catch(() => null);
+  if (loginToken !== token) return;
+  releases = catalog?.packages?.filter(p => p.apiVersion === '2.0.0') ?? [];
+  $('type').replaceChildren(new Option('Text',''));
+  for (const p of releases) {
+    $('type').add(new Option(p.name + ' ' + p.version + ' · ' + p.id.slice(7,15), p.manifestDigest));
+  }
+  $('role-label').hidden = !catalog;
+  $('type-picker').hidden = !releases.length;
+  selectType();
   await refresh();
   status('Connected.');
 });
@@ -145,6 +172,7 @@ async function refresh(preferred = active?.id ?? localStorage.getItem('pims.tabl
 }
 
 async function openTable(id) {
+  panel.close();
   const turn = ++generation;
   active = null;
   $('detail').hidden = true;
@@ -165,7 +193,11 @@ async function openTable(id) {
   for (const button of $('tables').children)
     button.setAttribute('aria-current', String(button.dataset.id === id));
   $('table-title').textContent = table.name;
-  $('permission').textContent = table.access === 'owner' ? 'Owner' : 'Read only';
+  $('permission').textContent = ({owner:'Owner', propose:'Can propose', review:'Can review'})[table.access] ?? 'Read only';
+  $('role').value = 'read';
+  $('role').onchange();
+  $('type').value = '';
+  selectType();
   $('delete-table').hidden = $('add-field').hidden = $('sharing').hidden = table.access !== 'owner';
   $('field-name').value = $('recipient').value = '';
   renderRows(table, data.rows);
@@ -173,6 +205,7 @@ async function openTable(id) {
   $('empty').hidden = true;
   $('detail').hidden = false;
   status(table.name + ' opened.');
+  return table;
 }
 
 async function refreshAfterWrite(message, reload) {
@@ -194,7 +227,14 @@ action($('create-table'), 'submit', async () => {
 });
 action($('add-field'), 'submit', async () => {
   const id = active.id;
-  await api('/v1/tables/' + id + '/fields', 'POST', { name: $('field-name').value.trim() });
+  const body = { name: $('field-name').value.trim() };
+  const release = releases.find(p => p.manifestDigest === $('type').value);
+  if (release) {
+    const { id, version, digest, manifestDigest } = release;
+    body.binding = { pin: { id, version, digest, manifestDigest },
+      settings: parseJSON($('settings').value), required: $('required').checked, approval: $('approval').value };
+  }
+  await api('/v1/tables/' + id + '/fields', 'POST', body);
   await refreshAfterWrite('Field added.', () => openTable(id));
 });
 
@@ -222,7 +262,15 @@ function renderRows(table, rows) {
   const owner = table.access === 'owner';
   const head = grid.createTHead().insertRow();
   if (!table.fields.length) head.append(node('th', 'Row'));
-  for (const field of table.fields) head.append(node('th', field.name));
+  for (const field of table.fields) {
+    const th = node('th', field.name);
+    if (field.typeRef.pin) {
+      const release = releases.find(p => p.manifestDigest === field.typeRef.pin.manifestDigest);
+      th.append(node('small', (release?.name ?? 'JSON') + ' · ' + field.typeRef.pin.version +
+        (field.typeRef.required ? ' · required' : '')));
+    }
+    head.append(th);
+  }
   if (owner) head.append(node('th', 'Actions'));
   const body = grid.createTBody();
   function rowEditor(row, index) {
@@ -232,12 +280,26 @@ function renderRows(table, rows) {
     for (const field of table.fields) {
       const td = tr.insertCell(),
         value = row?.values[field.id] ?? '';
+      if (row && field.typeRef.pin) {
+        const label = Object.hasOwn(row.values,field.id) ? JSON.stringify(row.values[field.id]) : 'Empty';
+        const inspect = node('button', label);
+        inspect.className = 'cell-value';
+        inspect.setAttribute('aria-label', 'Open ' + field.name + ' row ' + (index + 1));
+        action(inspect, 'click', () => panel.show(table, row.id, field));
+        td.append(inspect);
+        continue;
+      }
       if (!owner) {
         td.textContent = value;
         continue;
       }
       const input = node('input');
       input.value = value;
+      if (field.typeRef.pin) {
+        input.dataset.typed = 'true';
+        input.required = field.typeRef.required;
+        input.placeholder = 'Initial JSON value';
+      }
       input.maxLength = 65536;
       input.setAttribute('aria-label', row ? field.name + ' row ' + (index + 1) : 'New ' + field.name);
       inputs.set(field.id, input);
@@ -247,10 +309,15 @@ function renderRows(table, rows) {
     const button = node('button', row ? 'Save changes' : 'Add row');
     button.className = row ? 'secondary' : '';
     const actions = tr.insertCell();
-    if (table.fields.length) actions.append(button);
+    if (inputs.size) actions.append(button);
     action(button, 'click', async () => {
       const values = {};
       for (const [id, input] of inputs) {
+        if (input.dataset.typed) {
+          if (input.value.trim()) values[id] = parseJSON(input.value);
+          else if (input.required) throw Error('Supply all required values as JSON.');
+          continue;
+        }
         if (!row || input.value !== (row.values[id] ?? '')) values[id] = input.value;
       }
       if (row && !Object.keys(values).length) return status('No edits to save.');
@@ -282,7 +349,7 @@ function renderGrants(table, grants) {
     const li = node('li'),
       revoke = node('button', 'Revoke');
     revoke.setAttribute('aria-label', 'Revoke ' + grant.subject);
-    li.append(node('span', grant.subject), revoke);
+    li.append(node('span', grant.subject + ' · ' + (grant.permission ?? 'read')), revoke);
     $('grants').append(li);
     action(revoke, 'click', async () => {
       await api('/v1/tables/' + table.id + '/grants/' + grant.id, 'DELETE');
@@ -292,6 +359,8 @@ function renderGrants(table, grants) {
 }
 action($('grant-form'), 'submit', async () => {
   const id = active.id;
-  await api('/v1/tables/' + id + '/grants', 'PUT', { subject: $('recipient').value.trim() });
-  await refreshAfterWrite('Read access granted.', () => openTable(id));
+  const permission = $('role').value;
+  await api('/v1/tables/' + id + '/grants', 'PUT', { subject: $('recipient').value.trim(),
+    ...($('role-label').hidden ? {} : { permission }) });
+  await refreshAfterWrite(permission === 'read' ? 'Read access granted.' : 'Permission saved.', () => openTable(id));
 });
