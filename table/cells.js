@@ -13,7 +13,7 @@ export function queueRevision(draft, input) {
 }
 
 const outcomes = {
-  Apply:'Ready for review', Partial:'Partial match', NeedsReview:'Needs a decision',
+  Apply:'Ready for review', Partial:'Partial match', Return:'Return awaiting approval', NeedsReview:'Needs a decision',
   applied:'Applied', partial:'Partly applied', return:'Returned', reject:'Rejected',
   withdraw:'Withdrawn', superseded:'Superseded'
 };
@@ -293,6 +293,8 @@ export function cellPanel(root, { api, action, node, status, openTable, supporte
       const badge = node('span',outcomes[outcome],'badge '+outcome);
       article.append(badge,node('strong',(p.mine?'You':p.author.subject)+' · revision '+p.revision));
       valueLine(article,'Proposed from v'+submission.request.baseVersion,submission.proposed);
+      const selection = preview?.resolutions?.find(r=>r.id===preview.selectedId);
+      if (selection) article.append(node('p','Type selection · '+selection.label));
       if (preview?.candidate) valueLine(article,'After approval',preview.candidate);
       const applied = decision?.version && cell.history.find(h=>h.version===decision.version);
       if (applied) valueLine(article,'Saved at v'+decision.version,applied.state);
@@ -311,7 +313,8 @@ export function cellPanel(root, { api, action, node, status, openTable, supporte
       }
       if (decision?.actor) {
         const action = {choose:'Selected an offered option',keep:'Kept the current value',
-          acceptProposed:'Accepted the proposal',automatic:'Applied automatically'}[decision.request.action];
+          acceptProposed:'Accepted the proposal',automatic:outcome==='return'?'Returned automatically':
+            outcome==='partial'?'Partly applied automatically':'Applied automatically'}[decision.request.action];
         info.append(node('p',(action ?? outcomes[outcome])+' · '+decision.actor.subject+' at v'+decision.headVersion));
       }
       if (applied?.effectiveEdits.length) {
@@ -335,7 +338,20 @@ export function cellPanel(root, { api, action, node, status, openTable, supporte
         }
       }
       if (!decision && canEdit) {
-        if (preview.candidate) button(article,preview.kind==='Partial' ? 'Approve partial' : 'Approve',() => decide('approve'));
+        for (const offer of preview.resolutions ?? []) {
+          const block=node('section');
+          const summary=offer.kind==='Return'?'Return all · no new version':
+            (offer.kind==='Partial'?'Apply part · ':'Apply · ')+valueLabel(editor,offer.candidate);
+          button(block,offer.label+' · '+summary,() => decide('choose',{choiceId:offer.id}));
+          if (offer.reason && offer.reason!==preview.reason) block.append(node('p',offer.reason));
+          if (offer.kind==='Partial') {
+            block.append(node('p','Returned to author'));
+            edits(block,offer.unresolvedIndices.map(i=>submission.request.inputs[i]));
+          }
+          if (offer.effectiveEdits?.length) edits(detail(block,'Changes for this option'),offer.effectiveEdits);
+          article.append(block);
+        }
+        if (!preview.resolutions && preview.candidate) button(article,preview.kind==='Partial' ? 'Approve partial' : 'Approve',() => decide('approve'));
         for (const choice of preview.choices ?? []) {
           button(article,choice.label + ' · ' + valueLabel(editor,choice.candidate),() => decide('choose',{choiceId:choice.id}));
         }

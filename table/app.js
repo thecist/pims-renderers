@@ -17,6 +17,13 @@ let releases = [], operatorPins = [], readSettings;
 function selectType() {
   const item = releases.find(p => p.manifestDigest === $('type').value);
   for (const id of ['options', 'approval-label', 'required-label']) $(id).hidden = !item;
+  // Only a recognized installation declaring the new format can offer Return.
+  for (const option of $('approval').options) {
+    if (!['manual','automatic','allowPartial'].includes(option.value)) {
+      option.hidden = option.disabled = item?.mergeFormat !== 'pims.resolutions.v1';
+    }
+  }
+  if ($('approval').selectedOptions[0]?.disabled) $('approval').value='automatic';
   readSettings = fieldSettings($('options'),item?.name);
   $('required').checked = false;
 }
@@ -310,7 +317,9 @@ action($('add-field'), 'submit', async () => {
   if (release) {
     const { id, version, digest, manifestDigest } = release;
     body.binding = { pin: { id, version, digest, manifestDigest },
-      settings: readSettings(), required: $('required').checked, approval: $('approval').value };
+      settings: readSettings(), required: $('required').checked,
+      approval: ['manual','automatic','allowPartial'].includes($('approval').value) ?
+        $('approval').value : {automatic:$('approval').value.split(',')} };
   }
   await api('/v1/tables/' + id + '/fields', 'POST', body);
   await refreshAfterWrite('Field added.', () => openTable(id));

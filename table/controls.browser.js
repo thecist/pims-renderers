@@ -20,7 +20,8 @@ test('RENDER-02 human-readable table controls', async t => {
     {id:'T',name:'Labels',typeRef:{pin:tags,settings:{maxTags:3,allowedTags:['bug','high priority','docs']},required:false}}
   ];
   const rows = [{id:'R',values:{D:{seconds:3665},T:['bug']}},{id:'S',values:{}}];
-  async function setup(t, {access = 'owner', proposals = [], width = 1220, tagSettings, required = false} = {}) {
+  async function setup(t, {access = 'owner', proposals = [], width = 1220, tagSettings, required = false,
+                           marked = false, initialTags = ['bug']} = {}) {
     const page = await browser.newPage({viewport:{width,height:850}});
     t.after(() => page.close());
     page.setDefaultTimeout(10000);
@@ -28,6 +29,8 @@ test('RENDER-02 human-readable table controls', async t => {
     page.on('pageerror', error => errors.push(error.message));
     t.after(() => assert.deepEqual(errors,[]));
     const table = {id:'A',name:'Sprint',access,fields:structuredClone(fields)};
+    const currentRows = structuredClone(rows);
+    currentRows[0].values.T = initialTags;
     if (tagSettings) table.fields[1].typeRef = {pin:tags,settings:tagSettings,required};
     await page.route(origin+'/v1/**', route => {
       const req = route.request(), path = new URL(req.url()).pathname;
@@ -37,13 +40,14 @@ test('RENDER-02 human-readable table controls', async t => {
         writes.push({path,body:req.postDataJSON()});
         return send({});
       }
-      if (path === '/v1/types') return send({packages});
+      if (path === '/v1/types') return send({packages:marked ?
+        packages.map(p=>({...p,mergeFormat:'pims.resolutions.v1'})) : packages});
       if (path === '/v1/tables') return send({tables:[table]});
       if (path === '/v1/tables/A') return send(table);
       if (path.endsWith('/grants')) return send({grants:[]});
-      if (path.endsWith('/rows')) return send({rows});
+      if (path.endsWith('/rows')) return send({rows:currentRows});
       const [,row,field] = path.match(/\/rows\/(.)\/cells\/(.)$/);
-      const value = rows.find(x => x.id===row).values[field];
+      const value = currentRows.find(x => x.id===row).values[field];
       if (value===undefined) return send({state:{present:false},version:0,history:[],proposals:[]});
       const state = present(value);
       return send({state,version:1,history:[{kind:'initialize',version:1,state,effectiveEdits:[]}],proposals});
@@ -167,6 +171,41 @@ test('RENDER-02 human-readable table controls', async t => {
       assert.deepEqual(writes[0].body.initialize,field==='Effort'?{seconds:900}:[]);
       assert.equal(writes[0].body.baseVersion,0);
     }
+  });
+
+  await t.test('REVIEW-09 only marked releases expose opt-in automatic return',async t=>{
+    const {page,button,writes}=await setup(t,{marked:true});
+    await button('New field').click();
+    await page.locator('#field-name').fill('Estimate');
+    await page.locator('#type').selectOption({label:'Duration'});
+    await page.locator('#approval').selectOption('Apply,Return');
+    await button('Add field').click();
+    await page.getByText('Field added.',{exact:true}).waitFor();
+    assert.deepEqual(writes[0].body.binding,{pin:time,settings:{},required:false,approval:{automatic:['Apply','Return']}});
+    const old=await setup(t);
+    await old.button('New field').click();
+    await old.page.locator('#type').selectOption({label:'Tags'});
+    assert.ok(await old.page.locator('#approval option[value="Apply,Return"]').isDisabled());
+  });
+
+  await t.test('REVIEW-08 a returned addition can be undone locally to free a slot before re-adding',async t=>{
+    const {button,input,writes,submit}=await setup(t,{tagSettings:{maxTags:2},initialTags:['bug','work'],proposals:[{
+      proposalId:'P',mine:true,author:{subject:'owner'},revision:1,
+      submission:{kind:'edit',request:{baseVersion:0,inputs:['bug','docs']},proposed:present(['bug','docs'])},
+      decision:{outcome:'partial',unresolvedIndices:[1]}
+    }]});
+    await button('Open Labels row 1').click();
+    await button('History and review').click();
+    await button('Revise locally').click();
+    assert.equal(await button('Undo last tag edit').count(),1);
+    await button('Undo last tag edit').click();
+    await button('Remove bug').click();
+    await input('Labels tag').fill('docs');
+    await input('Labels tag').press('Enter');
+    assert.deepEqual(writes,[]);
+    await submit();
+    assert.deepEqual(writes[0].body,{proposalId:'P',revision:2,baseVersion:1,
+      inputs:[{kind:'TagsChanged',add:[],remove:['bug']},'docs']});
   });
 
   await t.test('REVIEW-03 partial revisions only restore unresolved tag operations', async t => {
