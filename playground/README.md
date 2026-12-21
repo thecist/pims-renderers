@@ -2,6 +2,8 @@
 
 Open **PIMS-Type-Playground.html** in a desktop browser. The page contains a snapshot of the installed releases, their verified metadata and the QuickJS WebAssembly engine. It works directly from disk without a server, account, database, or network connection. Use synthetic inputs. Treat the HTML as executable code and keep it private if any included package is private.
 
+The collaboration simulator and its example presets model the original API 2 result format. For the resolution list draft, use the [table review workflow](../table/README.md#resolution-lists-in-development) with a recognized test installation. The simulator does not model automatic Return or a list of alternatives with a selected ID.
+
 ## Explore collaboration
 
 The file opens on **Collaboration**. You control two authors and one reviewer in a simulation of a single cell. Select a type, then a scenario. Every scenario retains its own draft and history until you reset it or reload the page. **Free play** starts from a common value with empty drafts.

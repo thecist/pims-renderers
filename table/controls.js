@@ -178,6 +178,8 @@ function tagEditor(prefix, settings, model, changed, {base, draft, suggestions =
   menu.append(list,notice);
   entry.append(chips,input);
   element.append(entry,menu);
+  const undo = editing && draft?.identity ? button('Undo last tag edit',undoTagEdit) : null;
+  if (undo) element.append(undo);
   let choices = [], active = -1;
 
   const current = () => editing ? changedTags(base,model.changes) : model.tags;
@@ -233,6 +235,7 @@ function tagEditor(prefix, settings, model, changed, {base, draft, suggestions =
   }
   function draw() {
     chips.replaceChildren();
+    if (undo) undo.disabled = !model.changes.length;
     const tags = current();
     for (const tag of tags) {
       const token = chip(tag);
@@ -250,6 +253,10 @@ function tagEditor(prefix, settings, model, changed, {base, draft, suggestions =
     changed();
     draw();
     input.focus({preventScroll:true});
+  }
+  function undoTagEdit() {
+    model.changes.pop();
+    update();
   }
   function drop(tag) {
     if (editing) {
@@ -299,8 +306,7 @@ function tagEditor(prefix, settings, model, changed, {base, draft, suggestions =
       drop(current().at(-1));
     } else if (key==='z' && (event.ctrlKey || event.metaKey) && !input.value && editing) {
       event.preventDefault();
-      model.changes.pop();
-      update();
+      undoTagEdit();
     } else if (key==='Escape' && !draft) {
       event.preventDefault();
       input.blur();
@@ -389,6 +395,9 @@ export function fieldSummary(editor, {settings = {}, required, approval}) {
   if (settings.atomic) parts.push('Tag changes stay together');
   if (settings.autoResolveConflicts===false) parts.push('Automatic reconciliation off');
   const rule = {manual:'Always review',automatic:'Review conflicts and partial changes',allowPartial:'Allow automatic partial changes'};
-  if (rule[approval]) parts.push(rule[approval]);
+  if (Array.isArray(approval?.automatic)) {
+    const labels={Apply:'complete changes',Partial:'partial changes',Return:'full returns'};
+    parts.push(approval.automatic.length ? 'Auto-approve '+approval.automatic.map(k=>labels[k]).join(', ') : rule.manual);
+  } else if (rule[approval]) parts.push(rule[approval]);
   return parts.join(' · ');
 }

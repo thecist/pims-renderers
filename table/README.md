@@ -52,6 +52,12 @@ The renderer reads only public settings from its own `/auth.json`. It binds the 
 
 Sign in with Cognito. As the owner, open **New field** and choose **Duration** or **Tags**. You can set a limit, restrict tags to a list and choose when to require approval. Add required fields before creating any rows.
 
+### Resolution lists in development
+
+An exact registered editor pin and an installation with `mergeFormat: "pims.resolutions.v1"` enable the additional approval presets. The owner can allow automatic return explicitly. The default still covers only a full Apply. Unrecognized releases remain read-only.
+
+In **History and review**, a type selection awaiting approval differs from a type that left the decision open. Reviewers can choose any offered option on the pending revision. The client sends the choice ID with the reviewed revision and head. Editing an option requires a separate proposal. A Return keeps the version unchanged. A Partial commits only the safe changes. To continue, choose **Revise locally**. The draft restores the original outstanding operations. If a returned tag no longer fits, use **Undo last tag edit**, free a slot, then add the tag again. Review the new revision before submitting.
+
 ### Tags
 
 Click a tags cell to open its picker. Choose an existing tag or type a name and press Enter. Unrestricted fields suggest other tags from the same column. A restricted field offers its allowed tags. Arrow keys move between options. Use × or Backspace in an empty search to remove a tag. Typing the exact name of a selected tag and choosing **Keep** explicitly asks to retain it, even if a concurrent edit removes it.

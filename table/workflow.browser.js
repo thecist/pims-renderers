@@ -53,6 +53,33 @@ test('owner workflow with independent cell and session responses', async t => {
     return {page,button,input,writes};
   }
 
+  await t.test('REVIEW-09 manual review can choose a different kind by ID without editing it',async t=>{
+    const proposals=[{...receipt,submission:{...receipt.submission,request:{baseVersion:1,inputs:['+1m','+2m']}},
+      preview:{kind:'Partial',selectedId:'part',resolutions:[
+        {id:'back',kind:'Return',label:'Send both back',reason:'Revise both'},
+        {id:'part',kind:'Partial',label:'Accept one',reason:'Only one fits',unresolvedIndices:[1],candidate:state},
+        {id:'all',kind:'Apply',label:'Accept both',candidate:state}
+      ]}}];
+    const {page,button,writes}=await fixture(t,proposals);
+    await page.getByText('Type selection · Accept one',{exact:true}).waitFor();
+    assert.equal(await button('Approve').count(),0);
+    assert.equal(await button('Approve partial').count(),0);
+    assert.equal(await page.getByRole('button',{name:/^Accept both/}).count(),1);
+    assert.equal(await page.getByRole('button',{name:/^Accept one/}).count(),1);
+    await page.getByRole('button',{name:/^Send both back/}).click();
+    await page.getByText('Decision recorded.',{exact:true}).waitFor();
+    assert.deepEqual(writes,[{proposalId:'existing',revision:1,headVersion:1,action:'choose',choiceId:'back'}]);
+  });
+
+  await t.test('REVIEW-09 a single unselected resolution waits for a person',async t=>{
+    const {page,button,writes}=await fixture(t,[{...receipt,preview:{kind:'NeedsReview',selectedId:null,
+      reason:'Choose explicitly',resolutions:[{kind:'Return',id:'only',label:'Revise both',reason:'Limit'}]}}]);
+    await page.getByText('Choose explicitly',{exact:true}).waitFor();
+    assert.equal(await button('Approve').count(),0);
+    assert.equal(await page.getByRole('button',{name:/^Revise both/}).count(),1);
+    assert.deepEqual(writes,[]);
+  });
+
   await t.test('REVIEW-03 immediate typing after queue survives and the submission is unchanged', async t => {
     const {page,button,input,writes} = await fixture(t);
     await input.fill('5');
