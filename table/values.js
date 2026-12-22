@@ -82,15 +82,16 @@ export function changedTags(base, changes, settings) {
 }
 
 const quoted = tags => tags.map(t=>'“'+t+'”').join(', ');
-export function describeEdit(editor, input) {
+export function describeEdit(editor, input, ordered = false) {
   if (editor==='duration') {
     const step = timeStep(input);
     if (step.action==='multiply') return 'Multiply by '+step.factor;
     const verb = {set:'Set to',add:'Add',subtract:'Subtract'}[step.action];
     return verb+' '+formatTime(duration(step).seconds);
   }
-  if (typeof input==='string') return 'Add or keep '+quoted([input.trim()]);
-  return [input.add.length && 'Add or keep '+quoted(input.add),
+  const add = ordered ? 'Add ' : 'Add or keep ';
+  if (typeof input==='string') return add+quoted([input.trim()]);
+  return [input.add.length && add+quoted(input.add),
     input.remove.length && 'Remove '+quoted(input.remove)].filter(Boolean).join(' · ') || 'Leave tags unchanged';
 }
 

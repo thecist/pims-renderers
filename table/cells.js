@@ -18,6 +18,13 @@ const outcomes = {
   withdraw:'Withdrawn', superseded:'Superseded'
 };
 
+// A single paste can leave more operations than the host accepts as
+// separate inputs. Ordered TagSet re-expands this input in the same order.
+function tagRevision(operations) {
+  if (operations.length <= 64) return operations;
+  return [{kind:'TagsChanged',remove:operations.flatMap(e=>e.remove),add:operations.flatMap(e=>e.add)}];
+}
+
 // JSONB can reorder object keys. Preserve exact retries even if the
 // stored request arrives in a different property order.
 function sameJSON(a,b) {
@@ -29,7 +36,8 @@ function sameJSON(a,b) {
     keys.every(k => Object.hasOwn(b,k) && sameJSON(a[k],b[k]));
 }
 
-export function cellPanel(root, { api, action, node, status, openTable, supported, refreshAfterWrite, suggestions }) {
+export function cellPanel(root, { api, action, node, status, openTable, supported, refreshAfterWrite, suggestions,
+  orderedTags = () => false }) {
   const drafts = new Map();
   const pathFor = (tableId,rowId,field) => '/v1/tables/'+tableId+'/rows/'+rowId+'/cells/'+field.id;
   let ticket = 0;
@@ -148,7 +156,7 @@ export function cellPanel(root, { api, action, node, status, openTable, supporte
     if (anchor && canEdit && editor==='tag-set' && !local.queued &&
         !local.draft?.identity && (!local.draft?.dirty || local.draft.version===version)) {
       const draft = local.draft = local.draft?.dirty ? local.draft : fresh();
-      const control = valueControl(editor,field,draft,suggestions.get(field));
+      const control = valueControl(editor,field,draft,suggestions.get(field),orderedTags(field));
       const bar = node('div',undefined,'picker-actions');
       const more = button(bar,'History and review',()=>redraw());
       const sendDraft = button(bar,'Submit',()=>{
@@ -192,7 +200,7 @@ export function cellPanel(root, { api, action, node, status, openTable, supporte
     }
     function edits(parent,items) {
       const list = node('ol',undefined,'edits');
-      for (const input of items) list.append(node('li',describeEdit(editor,input)));
+      for (const input of items) list.append(node('li',describeEdit(editor,input,orderedTags(field))));
       parent.append(list);
     }
     function intent(parent,request) {
@@ -231,7 +239,7 @@ export function cellPanel(root, { api, action, node, status, openTable, supporte
         form.append(node('p','This draft keeps its earlier base. PIMS will check for other changes when you submit.'));
         button(form,'Start from current value',() => startDraft());
       }
-      const control = valueControl(editor,field,draft,suggestions.get(field));
+      const control = valueControl(editor,field,draft,suggestions.get(field),orderedTags(field));
       if (!draft.state.present) form.append(node('p','Enter the first value for this cell.'));
       form.append(control.element);
       const enqueue = (clear, deliver=false) => {
@@ -289,6 +297,11 @@ export function cellPanel(root, { api, action, node, status, openTable, supporte
     for (const p of [...proposals].sort((a,b) => Number(!!a.decision) - Number(!!b.decision))) {
       const article = node('article');
       const { submission, decision, preview } = p;
+      // A partial points into the interpreted sequence. The opted-in TagSet
+      // accepts its own per-tag edits as revision inputs. Old releases keep
+      // their original input spellings and one-to-one indices.
+      const operations = submission.inputIndices ? submission.edits : submission.request.inputs;
+      const remaining = indices => indices.map(i => operations[i]);
       const outcome = decision?.outcome ?? preview.kind;
       const badge = node('span',outcomes[outcome],'badge '+outcome);
       article.append(badge,node('strong',(p.mine?'You':p.author.subject)+' · revision '+p.revision));
@@ -302,7 +315,7 @@ export function cellPanel(root, { api, action, node, status, openTable, supporte
       const unresolved = preview?.unresolvedIndices ?? decision?.unresolvedIndices;
       if (unresolved?.length) {
         article.append(node('p','Still unresolved'));
-        edits(article,unresolved.map(i => submission.request.inputs[i]));
+        edits(article,remaining(unresolved));
       }
       const info = detail(article,'Submitted changes and decision');
       if (submission.base) valueLine(info,'Original value',submission.base);
@@ -330,7 +343,12 @@ export function cellPanel(root, { api, action, node, status, openTable, supporte
       if (revisable(p)) {
         if (!decision) button(article,'Withdraw',() => decide('withdraw'));
         const request = submission.request;
-        const inputs = decision?.unresolvedIndices?.map(i => request.inputs[i]) ?? request.inputs;
+        const returned = decision?.outcome === 'return' && submission.inputIndices;
+        const work = decision?.unresolvedIndices ? remaining(decision.unresolvedIndices) :
+          returned ? submission.returnDraft : undefined;
+        const inputs = work && editor==='tag-set' && orderedTags(field) ? tagRevision(work) :
+          work ?? (returned ? [] : request.inputs);
+        if (returned && !work) article.append(node('p','Use the submitted changes above to prepare a fresh revision.'));
         const restored = state.present ? inputs : request.initialize;
         if (local.queued?.proposalId !== p.proposalId) {
           button(article,'Revise locally',() => startDraft({proposalId:p.proposalId, revision:p.revision+1},
@@ -346,7 +364,7 @@ export function cellPanel(root, { api, action, node, status, openTable, supporte
           if (offer.reason && offer.reason!==preview.reason) block.append(node('p',offer.reason));
           if (offer.kind==='Partial') {
             block.append(node('p','Returned to author'));
-            edits(block,offer.unresolvedIndices.map(i=>submission.request.inputs[i]));
+            edits(block,remaining(offer.unresolvedIndices));
           }
           if (offer.effectiveEdits?.length) edits(detail(block,'Changes for this option'),offer.effectiveEdits);
           article.append(block);
