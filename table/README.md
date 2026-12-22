@@ -60,7 +60,9 @@ In **History and review**, a type selection awaiting approval differs from a typ
 
 ### Tags
 
-Click a tags cell to open its picker. Choose an existing tag or type a name and press Enter. Unrestricted fields suggest other tags from the same column. A restricted field offers its allowed tags. Arrow keys move between options. Use × or Backspace in an empty search to remove a tag. Typing the exact name of a selected tag and choosing **Keep** explicitly asks to retain it, even if a concurrent edit removes it.
+Click a tags cell to open its picker. Choose an existing tag or type a name and press Enter. Unrestricted fields suggest other tags from the same column. A restricted field offers its allowed tags. Arrow keys move between options. Use × or Backspace in an empty search to remove a tag. On the original signed release, typing the exact name of a selected tag and choosing **Keep** explicitly asks to retain it, even if a concurrent edit removes it.
+
+For a reviewed TagSet pin with `interpretFormat` set to `pims.operations.v1`, an already selected tag is neutral. The picker omits **Keep**. The host preserves each submitted input and its ordered operations. A partial revision restores only the outstanding operations, even when several tags came from one paste. A full return keeps the complete submission in history. **Revise locally** uses the host’s optional retry draft so that neutral changes stay out of a fresh submission. If no suggestion is available, use the original submission to prepare a fresh edit. A retry with more than 64 operations can use a single ordered tag input.
 
 Click away or press Escape to leave a private draft in this tab. **Submit** sends the selection through the field’s approval rules. **Review changes** opens the full editor to queue work separately. With no changes, use **History and review** to see previous versions and decide proposals. A search alone never submits a change.
 

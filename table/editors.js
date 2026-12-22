@@ -38,10 +38,14 @@ export function editableReleases(catalog, additional = []) {
   });
 }
 
+export function releaseFor(field, releases) {
+  return releases.find(item => matches(field?.typeRef?.pin,item));
+}
+
 export function editorFor(field, releases) {
   const ref = field?.typeRef;
   if (ref?.id === 'pims.text' && ref.version === '1.0.0' && Object.keys(ref).length === 2) return 'text';
-  return releases.find(item => matches(ref?.pin, item))?.name ?? null;
+  return releaseFor(field,releases)?.name ?? null;
 }
 
 // An optional unfamiliar column can be omitted. Creating a row that requires

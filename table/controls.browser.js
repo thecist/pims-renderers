@@ -21,7 +21,7 @@ test('RENDER-02 human-readable table controls', async t => {
   ];
   const rows = [{id:'R',values:{D:{seconds:3665},T:['bug']}},{id:'S',values:{}}];
   async function setup(t, {access = 'owner', proposals = [], width = 1220, tagSettings, required = false,
-                           marked = false, initialTags = ['bug']} = {}) {
+                           marked = false, expanded = false, initialTags = ['bug']} = {}) {
     const page = await browser.newPage({viewport:{width,height:850}});
     t.after(() => page.close());
     page.setDefaultTimeout(10000);
@@ -41,7 +41,8 @@ test('RENDER-02 human-readable table controls', async t => {
         return send({});
       }
       if (path === '/v1/types') return send({packages:marked ?
-        packages.map(p=>({...p,mergeFormat:'pims.resolutions.v1'})) : packages});
+        packages.map(p=>({...p,mergeFormat:'pims.resolutions.v1',
+          ...(expanded && p.id===tags.id ? {interpretFormat:'pims.operations.v1'} : {})})) : packages});
       if (path === '/v1/tables') return send({tables:[table]});
       if (path === '/v1/tables/A') return send(table);
       if (path.endsWith('/grants')) return send({grants:[]});
@@ -186,6 +187,77 @@ test('RENDER-02 human-readable table controls', async t => {
     await old.button('New field').click();
     await old.page.locator('#type').selectOption({label:'Tags'});
     assert.ok(await old.page.locator('#approval option[value="Apply,Return"]').isDisabled());
+  });
+
+  await t.test('TYPE-06 TAGSET-03 split a pasted input, show the exact remainder and revise only that member',async t=>{
+    const add=tags=>({kind:'TagsChanged',add:tags,remove:[]});
+    const submission={kind:'edit',request:{baseVersion:0,inputs:[add(['z','a, x'])]},
+      proposed:present(['a, x','z']),edits:[add(['z']),add(['a, x'])],inputIndices:[0,0]};
+    const {page,button,input,writes,submit}=await setup(t,{marked:true,expanded:true,
+      tagSettings:{maxTags:3},initialTags:['work','z'],proposals:[{
+        proposalId:'P',mine:true,author:{subject:'owner'},revision:1,submission,
+        decision:{outcome:'partial',unresolvedIndices:[1],reason:'Make room for the remaining tag.'}
+      }]});
+    await button('Open Labels row 1').click();
+    await input('Labels tag').fill('work');
+    assert.equal(await page.getByRole('option',{name:'Keep work'}).count(),0);
+    await input('Labels tag').fill('');
+    await button('History and review').click();
+    assert.equal(await page.locator('#cell article > ol.edits li').first().textContent(),'Add “a, x”');
+    await button('Revise locally').click();
+    assert.deepEqual(writes,[]);
+    await submit();
+    assert.deepEqual(writes[0].body,{proposalId:'P',revision:2,baseVersion:1,inputs:[add(['a, x'])]});
+  });
+
+  await t.test('TAGSET-01 full return preserves history while a local retry omits the redundant add',async t=>{
+    const add=tags=>({kind:'TagsChanged',add:tags,remove:[]});
+    const {page,button,writes,submit}=await setup(t,{marked:true,expanded:true,tagSettings:{maxTags:2},
+      initialTags:['work'],proposals:[{proposalId:'P',mine:true,author:{subject:'owner'},revision:1,
+        submission:{kind:'edit',request:{baseVersion:0,inputs:[add(['bug','urgent'])]},
+          proposed:present(['bug','urgent']),edits:[add(['bug']),add(['urgent'])],inputIndices:[0,0],
+          returnDraft:[add(['urgent'])]},
+        decision:{outcome:'return',reason:'The tags did not fit.'}}]});
+    await button('Open Labels row 1').click();
+    await button('History and review').click();
+    assert.match(await page.locator('#cell article').textContent(),/“bug”, “urgent”/);
+    await button('Revise locally').click();
+    assert.deepEqual(writes,[]);
+    await submit();
+    assert.deepEqual(writes[0].body.inputs,[add(['urgent'])]);
+  });
+
+  await t.test('TYPE-06 a long ordered remainder can be queued within the 64-input envelope',async t=>{
+    const add=tags=>({kind:'TagsChanged',add:tags,remove:[]});
+    const tags=Array.from({length:66},(_,i)=>'t'+(66-i));
+    const {button,writes,submit}=await setup(t,{marked:true,expanded:true,tagSettings:{maxTags:70},
+      initialTags:[tags[0]],proposals:[{proposalId:'P',mine:true,author:{subject:'owner'},revision:1,
+        submission:{kind:'edit',request:{baseVersion:0,inputs:[add(tags)]},
+          proposed:present(tags.toSorted()),edits:tags.map(t=>add([t])),inputIndices:tags.map(()=>0)},
+        decision:{outcome:'partial',unresolvedIndices:tags.slice(1).map((_,i)=>i+1)}}]});
+    await button('Open Labels row 1').click();
+    await button('History and review').click();
+    await button('Revise locally').click();
+    assert.deepEqual(writes,[]);
+    await submit();
+    assert.deepEqual(writes[0].body.inputs,[add(tags.slice(1))]);
+  });
+
+  await t.test('TAGSET-03 pending partial uses interpreted indices and only sends an offered ID',async t=>{
+    const add=tags=>({kind:'TagsChanged',add:tags,remove:[]});
+    const {page,button,writes}=await setup(t,{marked:true,expanded:true,tagSettings:{maxTags:2},
+      initialTags:['work'],proposals:[{proposalId:'P',mine:true,author:{subject:'owner'},revision:1,
+        submission:{kind:'edit',request:{baseVersion:0,inputs:[add(['z','a'])]},
+          proposed:present(['a','z']),edits:[add(['z']),add(['a'])],inputIndices:[0,0]},
+        preview:{kind:'Partial',selectedId:'in-order',resolutions:[{kind:'Partial',id:'in-order',
+          label:'Accept what fits',reason:'Remove one tag.',candidate:present(['work','z']),
+          effectiveEdits:[add(['z'])],unresolvedIndices:[1]}]}}]});
+    await button('Open Labels row 1').click();
+    await button('History and review').click();
+    assert.equal(await page.locator('#cell article section > ol.edits li').first().textContent(),'Add “a”');
+    await page.getByRole('button',{name:/Accept what fits/}).click();
+    await page.getByText('Decision recorded.',{exact:true}).waitFor();
+    assert.deepEqual(writes[0].body,{proposalId:'P',revision:1,headVersion:1,action:'choose',choiceId:'in-order'});
   });
 
   await t.test('REVIEW-08 a returned addition can be undone locally to free a slot before re-adding',async t=>{

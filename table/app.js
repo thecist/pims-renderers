@@ -1,4 +1,4 @@
-import { editorFor, editableReleases, rowValues } from './editors.js';
+import { editorFor, editableReleases, releaseFor, rowValues } from './editors.js';
 import { cellPanel } from './cells.js';
 import { displayValue, fieldSettings, node, typeName, valueControl } from './controls.js';
 import { finishSignIn, signInUrl, signOutUrl } from './cognito.js';
@@ -12,6 +12,7 @@ let host = '',
 const loopback = (hostname) => ['localhost', '127.0.0.1', '[::1]'].includes(hostname);
 const suggestions = new WeakMap();
 const panel = cellPanel($('cell'), { api, action, node, status, openTable, refreshAfterWrite, suggestions,
+  orderedTags: field => releaseFor(field,releases)?.interpretFormat === 'pims.operations.v1',
   supported: field => field.typeRef?.pin && editorFor(field, releases) });
 let releases = [], operatorPins = [], readSettings;
 function selectType() {

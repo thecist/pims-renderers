@@ -155,7 +155,7 @@ export function positionPicker(menu,anchor) {
   menu.style.maxHeight = Math.max(100,(up ? above : below)-4)+'px';
 }
 
-function tagEditor(prefix, settings, model, changed, {base, draft, suggestions = [], allowedList = false} = {}) {
+function tagEditor(prefix, settings, model, changed, {base, draft, suggestions = [], ordered = false, allowedList = false} = {}) {
   const {allowedTags} = settings;
   const editing = base !== undefined;
   const element = node('div',undefined,'tag-editor');
@@ -187,7 +187,7 @@ function tagEditor(prefix, settings, model, changed, {base, draft, suggestions =
     const pending = input.value.trim();
     if (draft && pending) throw Error('Select a tag or clear the search first.');
     if (editing) {
-      if (!model.changes.length) throw Error('Add, keep or remove a tag first.');
+      if (!model.changes.length) throw Error(ordered ? 'Add or remove a tag first.' : 'Add, keep or remove a tag first.');
       changedTags(base,model.changes,settings);
       return model.changes;
     }
@@ -213,9 +213,9 @@ function tagEditor(prefix, settings, model, changed, {base, draft, suggestions =
     const filter = query.toLowerCase();
     const matches = available.filter(t=>!selected.has(t) && t.toLowerCase().includes(filter));
     const exact = query && (available.includes(query) || tags.includes(query));
-    const keep = editing && tags.includes(query);
+    const keep = editing && !ordered && tags.includes(query);
     const create = query && !allowedTags && !exact;
-    choices = matches;
+    choices = ordered && selected.has(query) ? [] : matches;
     if (create || keep || matches.includes(query)) choices = [query,...matches.filter(t=>t!==query)];
     list.replaceChildren();
     for (const [i,tag] of choices.entries()) {
@@ -329,7 +329,7 @@ function tagEditor(prefix, settings, model, changed, {base, draft, suggestions =
   return {element,read};
 }
 
-export function valueControl(editor, field, draft, suggestions) {
+export function valueControl(editor, field, draft, suggestions, ordered = false) {
   const settings = field.typeRef.settings ?? {};
   const model = draft?.model ?? draftModel(editor,{present:false});
   const changed = () => { if (draft) draft.dirty = true; };
@@ -345,7 +345,7 @@ export function valueControl(editor, field, draft, suggestions) {
         draft.dirty = Boolean(draft.identity || model.pending || model.changes?.length || model.tags?.length || model.empty);
         control.element.dispatchEvent(new Event('tagchange'));
       }
-    },{base,draft,suggestions});
+    },{base,draft,suggestions,ordered});
     return control;
   }
   if (base) return timeEditor(base,settings,model,changed);
