@@ -308,6 +308,7 @@ export function cellPanel(root, { api, action, node, status, openTable, supporte
       valueLine(article,'Proposed from v'+submission.request.baseVersion,submission.proposed);
       const selection = preview?.resolutions?.find(r=>r.id===preview.selectedId);
       if (selection) article.append(node('p','Type selection · '+selection.label));
+      else if (preview?.resolutions) article.append(node('p','No type selection · Choose an offered option.'));
       if (preview?.candidate) valueLine(article,'After approval',preview.candidate);
       const applied = decision?.version && cell.history.find(h=>h.version===decision.version);
       if (applied) valueLine(article,'Saved at v'+decision.version,applied.state);
@@ -370,14 +371,16 @@ export function cellPanel(root, { api, action, node, status, openTable, supporte
           article.append(block);
         }
         if (!preview.resolutions && preview.candidate) button(article,preview.kind==='Partial' ? 'Approve partial' : 'Approve',() => decide('approve'));
-        for (const choice of preview.choices ?? []) {
-          button(article,choice.label + ' · ' + valueLabel(editor,choice.candidate),() => decide('choose',{choiceId:choice.id}));
+        if (!preview.resolutions) {
+          for (const choice of preview.choices ?? []) {
+            button(article,choice.label + ' · ' + valueLabel(editor,choice.candidate),() => decide('choose',{choiceId:choice.id}));
+          }
+          if (!preview.requiresFreshBase && preview.kind === 'NeedsReview' && state.present && submission.kind === 'edit') {
+            button(article,'Keep current value',() => decide('keep'));
+            button(article,'Accept proposed value',() => decide('acceptProposed'));
+          }
+          button(article,'Return to author',() => decide('return'));
         }
-        if (preview.kind === 'NeedsReview' && state.present && submission.kind === 'edit') {
-          button(article,'Keep current value',() => decide('keep'));
-          button(article,'Accept proposed value',() => decide('acceptProposed'));
-        }
-        button(article,'Return to author',() => decide('return'));
         button(article,'Reject',() => decide('reject'));
       }
       root.append(article);
