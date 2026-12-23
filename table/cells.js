@@ -345,11 +345,16 @@ export function cellPanel(root, { api, action, node, status, openTable, supporte
         if (!decision) button(article,'Withdraw',() => decide('withdraw'));
         const request = submission.request;
         const returned = decision?.outcome === 'return' && submission.inputIndices;
+        // Ordered tag edits are relative to their original membership. An
+        // unchanged add could undo someone else's removal on the new base.
+        const staleTags = !decision && editor==='tag-set' && orderedTags(field) &&
+          submission.inputIndices && request.baseVersion!==version;
         const work = decision?.unresolvedIndices ? remaining(decision.unresolvedIndices) :
           returned ? submission.returnDraft : undefined;
         const inputs = work && editor==='tag-set' && orderedTags(field) ? tagRevision(work) :
-          work ?? (returned ? [] : request.inputs);
-        if (returned && !work) article.append(node('p','Use the submitted changes above to prepare a fresh revision.'));
+          work ?? (returned || staleTags ? [] : request.inputs);
+        if (staleTags) article.append(node('p','The tags changed. Start a fresh revision from the current tags. Your original edits are shown above.'));
+        else if (returned && !work) article.append(node('p','Use the submitted changes above to prepare a fresh revision.'));
         const restored = state.present ? inputs : request.initialize;
         if (local.queued?.proposalId !== p.proposalId) {
           button(article,'Revise locally',() => startDraft({proposalId:p.proposalId, revision:p.revision+1},

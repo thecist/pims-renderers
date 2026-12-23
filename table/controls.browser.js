@@ -210,6 +210,26 @@ test('RENDER-02 human-readable table controls', async t => {
     assert.deepEqual(writes[0].body,{proposalId:'P',revision:2,baseVersion:1,inputs:[add(['a, x'])]});
   });
 
+  await t.test('TAGSET-01 TYPE-06 a pending stale revision cannot revive a neutral tag on a new base',async t=>{
+    const add=tags=>({kind:'TagsChanged',add:tags,remove:[]});
+    const {page,button,input,writes,submit}=await setup(t,{marked:true,expanded:true,
+      tagSettings:{maxTags:3},initialTags:[],proposals:[{proposalId:'P',mine:true,
+        author:{subject:'owner'},revision:1,submission:{kind:'edit',base:present(['bug']),
+          request:{baseVersion:0,inputs:[add(['bug','urgent'])]},proposed:present(['bug','urgent']),
+          edits:[add(['bug']),add(['urgent'])],inputIndices:[0,0]},
+        preview:{kind:'NeedsReview',selectedId:null,resolutions:[
+          {id:'apply',label:'Save',kind:'Apply',candidate:present(['urgent'])}]}}]});
+    await button('Open Labels row 1').click();
+    await button('History and review').click();
+    await button('Revise locally').click();
+    assert.deepEqual(writes,[]);
+    assert.match(await page.locator('#cell article').textContent(),/fresh revision/);
+    await input('Labels tag').fill('urgent');
+    await input('Labels tag').press('Enter');
+    await submit();
+    assert.deepEqual(writes[0].body,{proposalId:'P',revision:2,baseVersion:1,inputs:['urgent']});
+  });
+
   await t.test('TAGSET-01 full return preserves history while a local retry omits the redundant add',async t=>{
     const add=tags=>({kind:'TagsChanged',add:tags,remove:[]});
     const {page,button,writes,submit}=await setup(t,{marked:true,expanded:true,tagSettings:{maxTags:2},
