@@ -64,6 +64,7 @@ test('owner workflow with independent cell and session responses', async t => {
     await page.getByText('Type selection · Accept one',{exact:true}).waitFor();
     assert.equal(await button('Approve').count(),0);
     assert.equal(await button('Approve partial').count(),0);
+    assert.equal(await button('Return to author').count(),0);
     assert.equal(await page.getByRole('button',{name:/^Accept both/}).count(),1);
     assert.equal(await page.getByRole('button',{name:/^Accept one/}).count(),1);
     await page.getByRole('button',{name:/^Send both back/}).click();
@@ -71,13 +72,32 @@ test('owner workflow with independent cell and session responses', async t => {
     assert.deepEqual(writes,[{proposalId:'existing',revision:1,headVersion:1,action:'choose',choiceId:'back'}]);
   });
 
-  await t.test('REVIEW-09 a single unselected resolution waits for a person',async t=>{
+  await t.test('REVIEW-11 an unselected offer is the only resolution, with separate lifecycle actions',async t=>{
     const {page,button,writes}=await fixture(t,[{...receipt,preview:{kind:'NeedsReview',selectedId:null,
       reason:'Choose explicitly',resolutions:[{kind:'Return',id:'only',label:'Revise both',reason:'Limit'}]}}]);
     await page.getByText('Choose explicitly',{exact:true}).waitFor();
     assert.equal(await button('Approve').count(),0);
     assert.equal(await page.getByRole('button',{name:/^Revise both/}).count(),1);
+    for (const alias of ['Accept proposed value','Keep current value','Return to author']) {
+      assert.equal(await button(alias).count(),0,alias);
+    }
+    for (const action of ['Reject','Withdraw']) assert.equal(await button(action).count(),1);
     assert.deepEqual(writes,[]);
+    await page.getByRole('button',{name:/^Revise both/}).click();
+    await page.getByText('Decision recorded.',{exact:true}).waitFor();
+    assert.deepEqual(writes,[{proposalId:'existing',revision:1,headVersion:1,action:'choose',choiceId:'only'}]);
+  });
+
+  await t.test('REVIEW-11 a recreated cell can request a revision but cannot accept a stale edit',async t=>{
+    const {button,writes,page}=await fixture(t,[{...receipt,preview:{
+      kind:'NeedsReview',requiresFreshBase:true,reason:'Cell presence changed.'}}]);
+    await page.getByText('Cell presence changed.',{exact:true}).waitFor();
+    for(const name of ['Keep current value','Accept proposed value','Approve']) {
+      assert.equal(await button(name).count(),0,name);
+    }
+    await button('Return to author').click();
+    await page.getByText('Decision recorded.',{exact:true}).waitFor();
+    assert.deepEqual(writes,[{proposalId:'existing',revision:1,headVersion:1,action:'return'}]);
   });
 
   await t.test('REVIEW-03 immediate typing after queue survives and the submission is unchanged', async t => {
