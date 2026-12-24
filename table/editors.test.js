@@ -4,7 +4,28 @@ import { supported, editableReleases, editorFor, rowValues, editorPins } from '.
 import { cellPanel } from './cells.js';
 
 const release = { ...supported[0], name: 'duration', apiVersion: '2.0.0' };
-const field = pin => ({ id: 'time', typeRef: {pin,required:false} });
+const field = ({id,version,digest,manifestDigest}) => ({
+  id:'time', typeRef:{pin:{id,version,digest,manifestDigest},settings:{},required:false,approval:'manual'}
+});
+
+test('FIELD-05 a recognized pin alone cannot authorize an editor', () => {
+  const releases = editableReleases([release]);
+  const {typeRef} = field(release);
+  const input = new Map([['time',{read:()=>assert.fail('Unexpected editor read')}]]);
+  for (const change of [
+    {settings:undefined}, {settings:null}, {settings:[]}, {required:undefined}, {required:'false'},
+    {approval:undefined}, {approval:'unsupported'}, {approval:{automatic:['Unknown']}},
+    {pin:{...typeRef.pin,other:true}}, {extra:1}
+  ]) {
+    const malformed = {id:'time',typeRef:{...typeRef,...change}};
+    assert.equal(editorFor(malformed,releases),null);
+    assert.throws(()=>rowValues([malformed],input,releases),/read-only/);
+  }
+  for(const approval of ['automatic','allowPartial',{automatic:[]},{automatic:['Apply','Return']}]) {
+    assert.equal(editorFor({typeRef:{...typeRef,approval}},releases),'duration');
+  }
+});
+
 test('FIELD-05 an incomplete or unrecognized pin cannot supply a row value', () => {
   const releases = editableReleases([release]);
   const input = new Map([['time',{read:()=>assert.fail('Unexpected editor read')}]]);

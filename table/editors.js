@@ -38,8 +38,25 @@ export function editableReleases(catalog, additional = []) {
   });
 }
 
+const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+const shape = (value, names) => record(value) && Object.keys(value).length === names.length &&
+  names.every(k => Object.hasOwn(value,k));
+
+// Check the wire shape before revealing controls. The host verifies the
+// installation and validates settings against the release's signed schema.
+function bindingShape(ref) {
+  if (!shape(ref,['pin','settings','required','approval']) || !shape(ref.pin,keys) ||
+      !record(ref.settings) || typeof ref.required !== 'boolean') return false;
+  if (['manual','automatic','allowPartial'].includes(ref.approval)) return true;
+  if (!shape(ref.approval,['automatic'])) return false;
+  const kinds = ref.approval.automatic;
+  return Array.isArray(kinds) && kinds.length <= 3 && kinds.length === new Set(kinds).size &&
+    kinds.every(kind => ['Apply','Partial','Return'].includes(kind));
+}
+
 export function releaseFor(field, releases) {
-  return releases.find(item => matches(field?.typeRef?.pin,item));
+  if (!bindingShape(field?.typeRef)) return undefined;
+  return releases.find(item => matches(field.typeRef.pin,item));
 }
 
 export function editorFor(field, releases) {

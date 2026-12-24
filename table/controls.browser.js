@@ -16,8 +16,8 @@ test('RENDER-02 human-readable table controls', async t => {
   const packages = [time,tags].map(pin => ({...pin, apiVersion:'2.0.0'}));
   const present = value => ({present:true,value});
   const fields = [
-    {id:'D',name:'Effort',typeRef:{pin:time,settings:{maxSeconds:7200},required:false}},
-    {id:'T',name:'Labels',typeRef:{pin:tags,settings:{maxTags:3,allowedTags:['bug','high priority','docs']},required:false}}
+    {id:'D',name:'Effort',typeRef:{pin:time,approval:'manual',settings:{maxSeconds:7200},required:false}},
+    {id:'T',name:'Labels',typeRef:{pin:tags,approval:'manual',settings:{maxTags:3,allowedTags:['bug','high priority','docs']},required:false}}
   ];
   const rows = [{id:'R',values:{D:{seconds:3665},T:['bug']}},{id:'S',values:{}}];
   async function setup(t, {access = 'owner', proposals = [], width = 1220, tagSettings, required = false,
@@ -31,7 +31,7 @@ test('RENDER-02 human-readable table controls', async t => {
     const table = {id:'A',name:'Sprint',access,fields:structuredClone(fields)};
     const currentRows = structuredClone(rows);
     currentRows[0].values.T = initialTags;
-    if (tagSettings) table.fields[1].typeRef = {pin:tags,settings:tagSettings,required};
+    if (tagSettings) table.fields[1].typeRef = {pin:tags,approval:'manual',settings:tagSettings,required};
     await page.route(origin+'/v1/**', route => {
       const req = route.request(), path = new URL(req.url()).pathname;
       const send = json => route.fulfill({json});
