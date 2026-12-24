@@ -13,7 +13,7 @@ const loopback = (hostname) => ['localhost', '127.0.0.1', '[::1]'].includes(host
 const suggestions = new WeakMap();
 const panel = cellPanel($('cell'), { api, action, node, status, openTable, refreshAfterWrite, suggestions,
   orderedTags: field => releaseFor(field,releases)?.interpretFormat === 'pims.operations.v1',
-  supported: field => field.typeRef?.pin && editorFor(field, releases) });
+  supported: field => editorFor(field, releases) });
 let releases = [], operatorPins = [], readSettings;
 function selectType() {
   const item = releases.find(p => p.manifestDigest === $('type').value);

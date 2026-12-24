@@ -14,19 +14,21 @@ test('RENDER-01 unknown pins cannot expose data or acquire write controls, even 
   t.after(()=>browser.close());
   const page=await browser.newPage();
   page.setDefaultTimeout(8000);
-  const pin={...supported[0],name:'duration',apiVersion:'2.0.0',settingsSchema:{}};
+  const {editor,...pin}=supported[0];
   const stranger={...pin,digest:'sha256:'+'4'.repeat(64),manifestDigest:'sha256:'+'5'.repeat(64)};
   const table={id:'T',name:'Policy test',access:'owner',fields:[
-    {id:'unverified',name:'Unverified',typeRef:{}},
-    {id:'known',name:'Time',typeRef:{pin,required:false}},
-    {id:'unknown',name:'Private',typeRef:{pin:stranger,required:false,settings:{hidden:'unsafe-config'}}}]};
+    {id:'unverified',name:'Unverified',typeRef:{pin}},
+    {id:'known',name:'Time',typeRef:{pin,settings:{},required:false,approval:'manual'}},
+    {id:'unknown',name:'Private',typeRef:{pin:stranger,required:false,approval:'manual',settings:{hidden:'unsafe-config'}}}]};
   const writes=[];
   await page.route(origin+'/v1/**',async route=>{
     const req=route.request(), path=new URL(req.url()).pathname;
     const send=json=>route.fulfill({json});
     if (path==='/v1/token') return send({access_token:'automated-fixture',expires_in:900});
     if (req.method()!=='GET') {writes.push([req.method(),path,req.postDataJSON()]);return send({});}
-    if (path==='/v1/types') return send({packages:[pin,stranger]});
+    if (path==='/v1/types') return send({packages:[pin,stranger].map(p=>({
+      ...p,name:editor,apiVersion:'2.0.0',settingsSchema:{}
+    }))});
     if (path==='/v1/tables') return send({workspace:{name:'Fixture'},tables:[table]});
     if (path==='/v1/tables/T') return send(table);
     if (path.endsWith('/grants')) return send({grants:[]});
