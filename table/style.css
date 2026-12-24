@@ -255,12 +255,21 @@ summary {
 details form {
   margin-top: 16px !important;
 }
+#sharing-controls { margin:0; padding:0; border:0; min-width:0 }
+#sharing-controls small, #approval-site { font-size:.82rem; color:#50665e }
+#sharing-controls textarea { display:block; min-width:16rem; max-width:100%; margin-top:5px;
+  font:inherit; padding:8px; border:1px solid #adbbb2; border-radius:6px; resize:vertical }
+#approval-link { color:#125943; font-weight:650; margin-right:.5rem }
+#approval-pending { padding:12px; background:#eff6f2; overflow-wrap:anywhere }
+#stop-waiting { margin-left:1rem }
 #grants {
   padding: 0;
   list-style: none;
 }
 #grants li {
   display: flex;
+  flex-wrap:wrap;
+  overflow-wrap:anywhere;
   align-items: center;
   gap: 12px;
   padding: 6px 0;

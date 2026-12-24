@@ -102,16 +102,29 @@
             <div class="data"><table id="grid" aria-label="Table rows"></table></div>
             <details id="sharing">
               <summary>Sharing</summary>
-              <form id="grant-form" class="inline">
-                <label
-                  >Recipient subject<input
-                    id="recipient"
-                    maxlength="255"
-                    required
-                    placeholder="Subject from your issuer" /></label
-                ><button id="grant">Grant read access</button>
-              </form>
-              <ul id="grants"></ul>
+              <p>Review changes on your approval page. Keep this tab open to finish.</p>
+              <fieldset id="sharing-controls">
+                <label>Apply by (local time)
+                  <input type="datetime-local" id="apply-by" aria-describedby="apply-note" />
+                </label>
+                <small id="apply-note">Leave blank to allow approval until this session ends.</small>
+                <form id="grant-form" class="inline">
+                  <label>Recipient subjects, one per line
+                    <textarea id="recipient" rows="2" required placeholder="Subject from your issuer"></textarea>
+                  </label>
+                  <label>Read access ends (local time)
+                    <input type="datetime-local" id="grant-end" aria-describedby="end-note" />
+                    <small id="end-note">Leave blank for access until revoked.</small>
+                  </label>
+                  <button id="grant">Review read access</button>
+                </form>
+                <ul id="grants"></ul>
+              </fieldset>
+              <div hidden id="approval-pending">
+                <a id="approval-link" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Open approval page</a>
+                <span id="approval-site"></span>
+                <button type="button" id="stop-waiting" class="secondary">Stop waiting</button>
+              </div>
             </details>
           </div>
         </section>
