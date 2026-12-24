@@ -50,7 +50,7 @@ The renderer reads only public settings from its own `/auth.json`. It binds the 
 
 ## Review a typed cell
 
-Sign in with Cognito. As the owner, open **New field** and choose **Duration** or **Tags**. Each new field needs a verified type that this renderer supports. An empty catalog disables creation. Existing text fields remain accessible during the transition. You can set a limit, restrict tags to a list and choose when to require approval. Add required fields before creating any rows.
+Sign in with Cognito. As the owner, open **New field** and choose **Duration** or **Tags**. Each new field needs a verified type that this renderer supports. An empty catalog disables creation. You can set a limit, restrict tags to a list and choose when to require approval. Add required fields before creating any rows.
 
 The [3.0.0 packages](https://github.com/thecist/pims-types/releases/tag/v3.0.0) use the same type API as 2.0.0 but need separate editor support. If only those releases are installed, this table shows read-only placeholders for their fields and disables **Add field**. Use a compatible API client for String values and review. Keep the exact packages for older fields installed.
 
@@ -89,7 +89,7 @@ Refresh is manual. Drafts and queues stay in memory for this connected tab and d
 
 If another revision arrives or the proposal closes while you are drafting, the editor preserves your work and offers **Use draft for a new proposal**. Nothing is submitted automatically. During delivery you can keep typing. Discard and other cell actions wait for the response.
 
-The built-in text editor and the exact signed Duration and TagSet 2.0.0 pins in [editors.js](editors.js) are recognized. All four pin components and the verified catalog entry must agree. An unfamiliar type displays a read-only placeholder. Its raw value, settings and edit panel stay hidden. An unknown optional field is omitted on row creation. A required one blocks creation. A supported sibling field remains usable.
+The renderer recognizes the exact signed Duration and TagSet 2.0.0 pins in [editors.js](editors.js) and any additional builds of those editors approved by the operator. All four pin components and the verified catalog entry must agree. An unfamiliar type displays a read-only placeholder. Its raw value, settings and edit panel stay hidden. An unknown optional field is omitted on row creation. A required one blocks creation. A supported sibling field remains usable.
 
 To test an independently reviewed build of these same editors, the renderer operator can set `PIMS_RENDERER_EDITORS` to a JSON array. Each element must include `editor` (`duration` or `tag-set`), `id`, `version`, `digest` and `manifestDigest` from a trusted pin. These are public settings. Do not derive them from an unfamiliar host's catalog. This setting cannot change any stored binding or host permission.
 

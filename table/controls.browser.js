@@ -92,7 +92,7 @@ test('RENDER-02 human-readable table controls', async t => {
     assert.deepEqual(writes[1].body.values,{});
   });
 
-  await t.test('FIELD-02 no default text or unsigned creation if the user has not chosen a binding',async t=>{
+  await t.test('FIELD-02 field creation requires an explicit verified release',async t=>{
     const string = {name:'string',apiVersion:'2.0.0',version:'3.0.0',
       id:'sha256:0013b9df125825004ebb7aa4b4f77605339197ead4cda194e7865184da73544d',
       digest:'sha256:02e4d2570b819bf336f20b2a8e638e4b3745ec072ebd3f683a5fa76427b89eed',

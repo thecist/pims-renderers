@@ -348,7 +348,7 @@ function renderRows(table, rows) {
     const th = node('th', field.name);
     const editor = editorFor(field, releases);
     if (!editor) th.append(node('small','Unsupported type · read only'));
-    else if (editor !== 'text') {
+    else {
       th.append(node('small', typeName(editor) +
         (field.typeRef.required ? ' · required' : '')));
     }
@@ -365,60 +365,36 @@ function renderRows(table, rows) {
     const tr = body.insertRow(),
       inputs = new Map();
     if (!row) tr.className = 'new-row';
-    const blocked = !row && table.fields.some(f => !editorFor(f, releases) && f.typeRef?.required);
     if (!table.fields.length) tr.insertCell().textContent = String(index + 1);
     for (const field of table.fields) {
-      const td = tr.insertCell(),
-        value = row?.values[field.id] ?? '';
+      const td = tr.insertCell();
       const editor = editorFor(field, releases);
       if (!editor) {
         td.textContent = !row && field.typeRef?.required ? 'Required · use a supported renderer' : 'Read only';
         continue;
       }
-      if (row && editor !== 'text') {
+      if (row) {
         const inspect = node('button',undefined,'cell-value');
-        inspect.append(displayValue(editor,{present:Object.hasOwn(row.values,field.id),value}));
+        inspect.append(displayValue(editor,{present:Object.hasOwn(row.values,field.id),value:row.values[field.id]}));
         inspect.setAttribute('aria-label', 'Open ' + field.name + ' row ' + (index + 1));
         if (owner) panel.decorate(inspect,table.id,row.id,field);
         action(inspect, 'click', () => panel.show(table, row.id, field, undefined, inspect));
         td.append(inspect);
         continue;
       }
-      if (!owner) {
-        td.textContent = value;
-        continue;
-      }
-      if (editor !== 'text') {
-        const control = valueControl(editor,field,undefined,suggestions.get(field));
-        inputs.set(field.id,control);
-        td.append(control.element);
-        continue;
-      }
-      const input = node('input');
-      input.value = value;
-      if (!row) input.placeholder = field.name;
-      input.maxLength = 65536;
-      input.setAttribute('aria-label', row ? field.name + ' row ' + (index + 1) : 'New ' + field.name);
-      inputs.set(field.id, input);
-      td.append(input);
+      const control = valueControl(editor,field,undefined,suggestions.get(field));
+      inputs.set(field.id,control);
+      td.append(control.element);
     }
     if (!owner) return;
-    const button = node('button', row ? 'Save changes' : 'Add row');
-    button.className = row ? 'secondary' : '';
     const actions = tr.insertCell();
-    if (inputs.size && !blocked) actions.append(button);
-    if (row) {
-      button.hidden = true;
-      tr.oninput = () => {
-        button.hidden = ![...inputs].some(([id,input]) => input.value !== (row.values[id] ?? ''));
-      };
-    }
+    if (row || !inputs.size || table.fields.some(f => !editorFor(f, releases) && f.typeRef?.required)) return;
+    const button = node('button', 'Add row');
+    actions.append(button);
     action(button, 'click', async () => {
-      const values = rowValues(table.fields,inputs,row,releases);
-      if (row && !Object.keys(values).length) return status('No edits to save.');
-      const base = '/v1/tables/' + table.id + '/rows';
-      await api(row ? base + '/' + row.id : base, row ? 'PATCH' : 'POST', { values });
-      await refreshAfterWrite(row ? 'Changes saved.' : 'Row added.', () => openTable(table.id));
+      const values = rowValues(table.fields,inputs,releases);
+      await api('/v1/tables/' + table.id + '/rows', 'POST', { values });
+      await refreshAfterWrite('Row added.', () => openTable(table.id));
     });
   }
   rows.forEach(rowEditor);
