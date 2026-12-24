@@ -53,6 +53,7 @@ function status(message, error = false) {
   }
 }
 function disconnect() {
+  stopSharing();
   ++generation;
   panel.reset();
   releases = [];
@@ -265,6 +266,7 @@ async function refresh(preferred = active?.id ?? localStorage.getItem('pims.tabl
 }
 
 async function openTable(id) {
+  stopSharing();
   panel.close();
   const turn = ++generation;
   active = null;
@@ -293,6 +295,7 @@ async function openTable(id) {
   $('approval').value = 'automatic';
   $('new-field').hidden = $('sharing').hidden = table.access !== 'owner';
   $('field-name').value = $('recipient').value = '';
+  $('grant-end').value = $('apply-by').value = '';
   renderRows(table, data.rows);
   renderGrants(table, grants);
   $('empty').hidden = true;
@@ -407,18 +410,88 @@ function renderGrants(table, grants) {
     const li = node('li'),
       revoke = node('button', 'Revoke');
     revoke.setAttribute('aria-label', 'Revoke ' + grant.subject);
-    li.append(node('span', grant.subject + ' · read'), revoke);
+    li.append(node('span', grant.subject + ' · read · ' + (grant.expiresAt ?
+      'ends ' + new Date(grant.expiresAt).toLocaleString() : 'until revoked')), revoke);
     $('grants').append(li);
-    action(revoke, 'click', async () => {
-      await api('/v1/tables/' + table.id + '/grants/' + grant.id, 'DELETE');
-      await refreshAfterWrite('Access revoked.', () => openTable(table.id));
-    });
+    action(revoke, 'click', () => share(table.id, {action:'revoke', grantIds:[grant.id]}));
   }
 }
+let waiting;
+function stopSharing() {
+  waiting = null;
+  $('sharing-controls').disabled = false;
+  $('approval-pending').hidden = true;
+  $('approval-link').removeAttribute('href');
+  $('approval-site').textContent = '';
+}
+$('stop-waiting').onclick = () => {
+  stopSharing();
+  status('Stopped waiting. This does not cancel an approval on the other page.');
+};
+
+function deadline(id) {
+  const input = $(id);
+  if (!input.validity.valid) throw Error('Enter a valid date and time.');
+  if (!input.value) return null;
+  const date = new Date(input.value);
+  if (!(date > Date.now())) throw Error('Choose a time in the future.');
+  return date.toISOString();
+}
+
+async function share(id, scope) {
+  if (waiting || active?.id !== id || active.access !== 'owner') return;
+  const input = { ...scope, useBefore:deadline('apply-by') };
+  const root = '/v1/tables/' + id + '/sharing-requests';
+  const current = waiting = {};
+  $('sharing-controls').disabled = true;
+  status('Preparing your approval link…');
+  // Retain the in-memory session here. The other tab is never a decision channel.
+  const tab = window.open('about:blank', '_blank');
+  if (tab) tab.opener = null;
+  let opened = false;
+  try {
+    const pending = await api(root,'POST',input);
+    if (waiting !== current) return;
+    const url = new URL(pending.approvalUrl);
+    if (url.username || url.password || (url.protocol !== 'https:' &&
+        !(url.protocol === 'http:' && loopback(url.hostname)))) throw Error('The approval link is invalid.');
+    $('approval-link').href = url.href;
+    $('approval-site').textContent = url.origin;
+    $('approval-pending').hidden = false;
+    status('Waiting for your decision. Use the approval link if the new tab did not open.');
+    if (tab && !tab.closed) {
+      tab.location.replace(url.href);
+      opened = true;
+    }
+    const path = root + '/' + encodeURIComponent(pending.id);
+    while (waiting === current) {
+      await new Promise(resolve => setTimeout(resolve,1200));
+      if (waiting !== current) return;
+      const result = await api(path);
+      if (waiting !== current) return;
+      if (result.id !== pending.id) throw Error('The request reference changed.');
+      if (result.status === 'pending') continue;
+      if (result.status === 'cancelled') return status('Request cancelled. Access is unchanged.');
+      if (result.status !== 'approved') throw Error('The request is no longer available. Refresh sharing to check access.');
+      $('approval-pending').hidden = true;
+      status('Applying the approved request…');
+      await api(path+'/apply','POST',{});
+      if (waiting !== current) return;
+      return refreshAfterWrite(scope.action === 'grant' ? 'Read access granted.' : 'Access revoked.',
+        () => openTable(id));
+    }
+  } finally {
+    if (!opened) tab?.close();
+    if (waiting === current) stopSharing();
+  }
+}
+
 action($('grant-form'), 'submit', async () => {
-  const id = active.id;
-  await api('/v1/tables/' + id + '/grants', 'PUT', { subject: $('recipient').value.trim() });
-  await refreshAfterWrite('Read access granted.', () => openTable(id));
+  const subjects = $('recipient').value.split(/\r?\n/).map(value => value.trim()).filter(Boolean);
+  if (!subjects.length || new Set(subjects).size !== subjects.length)
+    throw Error('Enter a different account on each line.');
+  const expiresAt = deadline('grant-end');
+  await share(active.id, {action:'grant', grants:subjects.map(subject=>({subject, permission:'read', expiresAt}))});
 });
 
 window.addEventListener('pageshow', (event) => {
