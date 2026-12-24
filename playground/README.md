@@ -60,7 +60,7 @@ const valid = types.run(labels, 'validate', ['study', 'work'], { maxTags: 2 })
 
 Here `types` is the registry returned by the PIMS host's `loadTypes`. **Export bindings → Copy example** includes the loader, snapshot fingerprint and a sample call for the selected release. Renaming an import leaves the release pin unchanged. Renaming an export requires updating imports of that export. The module contains no type code. Matching releases must be installed on the recipient's host.
 
-These bindings are a playground feature. The PIMS table API currently accepts built-in text. For future installable fields, the proposed durable field reference is the exact pin with settings stored separately. A database migration is outside this tool.
+These exported bindings belong to the offline playground. When adding a field through the [table client](../table/README.md#review-a-typed-cell), choose a supported release installed on the host. The field stores its exact pin, settings, presence requirement and approval policy. The playground does not migrate existing fields.
 
 ## Rebuild after installing a release
 

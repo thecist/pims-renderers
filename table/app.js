@@ -17,6 +17,7 @@ const panel = cellPanel($('cell'), { api, action, node, status, openTable, refre
 let releases = [], operatorPins = [], readSettings;
 function selectType() {
   const item = releases.find(p => p.manifestDigest === $('type').value);
+  $('create-field').disabled = !item;
   for (const id of ['options', 'approval-label', 'required-label']) $(id).hidden = !item;
   // Only a recognized installation declaring the new format can offer Return.
   for (const option of $('approval').options) {
@@ -32,7 +33,10 @@ $('type').onchange = selectType;
 function toggleField(open) {
   $('add-field').hidden = !open;
   $('new-field').setAttribute('aria-expanded',String(open));
-  if (open) $('field-name').focus();
+  if (open) {
+    $('create-field').disabled = !$('type').value;
+    $('field-name').focus();
+  }
 }
 $('new-field').onclick = () => toggleField($('add-field').hidden);
 $('cancel-field').onclick = () => toggleField(false);
@@ -191,13 +195,17 @@ async function connect(origin, { jwt, username, subject }) {
   });
   if (loginToken !== token) return;
   releases = editableReleases(catalog?.packages ?? [], operatorPins);
-  $('type').replaceChildren(new Option('Text',''));
+  const placeholder = new Option('Choose a type','',true,true);
+  placeholder.disabled = true;
+  $('type').replaceChildren(placeholder);
   for (const p of releases) {
     const multiple = releases.filter(r => r.name===p.name).length>1;
     const suffix = multiple ? ' · '+p.manifestDigest.slice(7,15) : '';
     $('type').add(new Option(typeName(p.name)+suffix, p.manifestDigest));
   }
   $('type-picker').hidden = !releases.length;
+  $('type').disabled = !releases.length;
+  $('no-types').hidden = !!releases.length;
   selectType();
   await refresh();
   if (token) status(login ? 'Signed in as ' + username + '.' : 'Connected.');
@@ -314,14 +322,12 @@ action($('add-field'), 'submit', async () => {
   const id = active.id;
   const body = { name: $('field-name').value.trim() };
   const release = releases.find(p => p.manifestDigest === $('type').value);
-  if ($('type').value && !release) throw Error('Unsupported field type.');
-  if (release) {
-    const { id, version, digest, manifestDigest } = release;
-    body.binding = { pin: { id, version, digest, manifestDigest },
-      settings: readSettings(), required: $('required').checked,
-      approval: ['manual','automatic','allowPartial'].includes($('approval').value) ?
-        $('approval').value : {automatic:$('approval').value.split(',')} };
-  }
+  if (!release) throw Error('Choose an installed field type.');
+  const { id: typeId, version, digest, manifestDigest } = release;
+  body.binding = { pin: { id:typeId, version, digest, manifestDigest },
+    settings: readSettings(), required: $('required').checked,
+    approval: ['manual','automatic','allowPartial'].includes($('approval').value) ?
+      $('approval').value : {automatic:$('approval').value.split(',')} };
   await api('/v1/tables/' + id + '/fields', 'POST', body);
   await refreshAfterWrite('Field added.', () => openTable(id));
 });

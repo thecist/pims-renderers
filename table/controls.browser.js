@@ -21,7 +21,7 @@ test('RENDER-02 human-readable table controls', async t => {
   ];
   const rows = [{id:'R',values:{D:{seconds:3665},T:['bug']}},{id:'S',values:{}}];
   async function setup(t, {access = 'owner', proposals = [], width = 1220, tagSettings, required = false,
-                           marked = false, expanded = false, initialTags = ['bug']} = {}) {
+                           marked = false, expanded = false, initialTags = ['bug'], catalog = packages} = {}) {
     const page = await browser.newPage({viewport:{width,height:850}});
     t.after(() => page.close());
     page.setDefaultTimeout(10000);
@@ -42,7 +42,7 @@ test('RENDER-02 human-readable table controls', async t => {
       }
       if (path === '/v1/types') return send({packages:marked ?
         packages.map(p=>({...p,mergeFormat:'pims.resolutions.v1',
-          ...(expanded && p.id===tags.id ? {interpretFormat:'pims.operations.v1'} : {})})) : packages});
+          ...(expanded && p.id===tags.id ? {interpretFormat:'pims.operations.v1'} : {})})) : catalog});
       if (path === '/v1/tables') return send({tables:[table]});
       if (path === '/v1/tables/A') return send(table);
       if (path.endsWith('/grants')) return send({grants:[]});
@@ -59,7 +59,7 @@ test('RENDER-02 human-readable table controls', async t => {
     await page.locator('#login button').click();
     const button = name => page.getByRole('button',{name,exact:true});
     const input = name => page.getByLabel(name,{exact:true});
-    await button('Open Effort row 1').waitFor();
+    await button(catalog === packages ? 'Open Effort row 1' : 'New field').waitFor();
     async function submit() {
       await button('Queue revision').click();
       await button('Submit queued revision').click();
@@ -90,6 +90,29 @@ test('RENDER-02 human-readable table controls', async t => {
     await button('Add row').click();
     await page.waitForFunction(()=>document.querySelector('#status').textContent==='Row added.');
     assert.deepEqual(writes[1].body.values,{});
+  });
+
+  await t.test('FIELD-02 no default text or unsigned creation if the user has not chosen a binding',async t=>{
+    const string = {name:'string',apiVersion:'2.0.0',version:'3.0.0',
+      id:'sha256:0013b9df125825004ebb7aa4b4f77605339197ead4cda194e7865184da73544d',
+      digest:'sha256:02e4d2570b819bf336f20b2a8e638e4b3745ec072ebd3f683a5fa76427b89eed',
+      manifestDigest:'sha256:f75d8c8aeb3d19f42654b8f62356d8400b54744ed16a05b9da479063443fd2ae'};
+    for(const catalog of [packages,[],[string]]){
+      const installed = catalog === packages;
+      const {page,button,writes}=await setup(t,{catalog});
+      await button('New field').click();
+      await page.locator('#field-name').fill('Notes');
+      assert.deepEqual(await page.locator('#type option').allTextContents(),
+        installed ? ['Choose a type','Duration','Tags'] : ['Choose a type']);
+      assert.equal(await button('Add field').isDisabled(),true);
+      if (!installed) assert.match(await page.locator('#add-field').innerText(),/no supported field types/i);
+      await page.locator('#field-name').press('Enter');
+      assert.deepEqual(writes,[]);
+      if (installed) {
+        await page.locator('#type').selectOption({label:'Tags'});
+        assert.equal(await button('Add field').isEnabled(),true);
+      }
+    }
   });
 
   await t.test('FIELD-01 field setup uses named options and the selected pin',async t => {

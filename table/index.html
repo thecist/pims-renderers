@@ -79,7 +79,8 @@
             <form id="add-field" hidden>
               <div class="field-grid">
                 <label>Field name<input id="field-name" maxlength="160" required placeholder="e.g. Estimate" /></label>
-                <label id="type-picker" hidden>Field type<select id="type"><option value="">Text</option></select></label>
+                <label id="type-picker" hidden>Field type<select id="type" required><option value="" disabled selected>Choose a type</option></select></label>
+                <p id="no-types" hidden>No supported field types are installed. Install a verified package or open a renderer that supports the available types.</p>
                 <label id="approval-label" hidden>Approval<select id="approval">
                   <option value="automatic">Review conflicts and partial changes</option>
                   <option value="manual">Always require review</option>
@@ -95,7 +96,7 @@
               <div class="form-actions">
                 <label id="required-label" class="check" hidden><input type="checkbox" id="required" />Required</label>
                 <button id="cancel-field" type="button" class="secondary">Cancel</button>
-                <button>Add field</button>
+                <button id="create-field" disabled>Add field</button>
               </div>
             </form>
             <div class="data"><table id="grid" aria-label="Table rows"></table></div>
