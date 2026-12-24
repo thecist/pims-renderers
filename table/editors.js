@@ -43,29 +43,23 @@ export function releaseFor(field, releases) {
 }
 
 export function editorFor(field, releases) {
-  const ref = field?.typeRef;
-  if (ref?.id === 'pims.text' && ref.version === '1.0.0' && Object.keys(ref).length === 2) return 'text';
   return releaseFor(field,releases)?.name ?? null;
 }
 
 // An optional unfamiliar column can be omitted. Creating a row that requires
 // an unfamiliar value must wait for a renderer that understands that field.
-export function rowValues(fields, inputs, existing, releases) {
+export function rowValues(fields, inputs, releases) {
   const values = {};
   for (const field of fields) {
     const editor = editorFor(field, releases);
     const input = inputs.get(field.id);
     if (!editor) {
-      if (input || (!existing && field.typeRef?.required)) throw Error('Unsupported field is read-only.');
+      if (inputs.has(field.id) || field.typeRef?.required) throw Error('Unsupported field is read-only.');
       continue;
     }
-    if (editor === 'text') {
-      if (input && (!existing || input.value !== (existing.values[field.id] ?? ''))) values[field.id] = input.value;
-    } else if (!existing) {
-      const value = input?.read();
-      if (value !== undefined) values[field.id] = value;
-      else if (field.typeRef.required) throw Error('Enter a value for '+field.name+'.');
-    }
+    const value = input?.read();
+    if (value !== undefined) values[field.id] = value;
+    else if (field.typeRef.required) throw Error('Enter a value for '+field.name+'.');
   }
   return values;
 }

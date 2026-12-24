@@ -17,7 +17,7 @@ test('RENDER-01 unknown pins cannot expose data or acquire write controls, even 
   const pin={...supported[0],name:'duration',apiVersion:'2.0.0',settingsSchema:{}};
   const stranger={...pin,digest:'sha256:'+'4'.repeat(64),manifestDigest:'sha256:'+'5'.repeat(64)};
   const table={id:'T',name:'Policy test',access:'owner',fields:[
-    {id:'title',name:'Title',typeRef:{id:'pims.text',version:'1.0.0'}},
+    {id:'unverified',name:'Unverified',typeRef:{}},
     {id:'known',name:'Time',typeRef:{pin,required:false}},
     {id:'unknown',name:'Private',typeRef:{pin:stranger,required:false,settings:{hidden:'unsafe-config'}}}]};
   const writes=[];
@@ -30,7 +30,7 @@ test('RENDER-01 unknown pins cannot expose data or acquire write controls, even 
     if (path==='/v1/tables') return send({workspace:{name:'Fixture'},tables:[table]});
     if (path==='/v1/tables/T') return send(table);
     if (path.endsWith('/grants')) return send({grants:[]});
-    if (path.endsWith('/rows')) return send({rows:[{id:'R',values:{title:'Bio',known:{seconds:1},
+    if (path.endsWith('/rows')) return send({rows:[{id:'R',values:{unverified:'unsafe-unbound',known:{seconds:1},
       unknown:{secret:'unsafe-value'}}}]});
     if (path.endsWith('/cells/known')) return send({state:{present:true,value:{seconds:1}},
       version:1,history:[],proposals:[{proposalId:'P',revision:1,mine:true,author:{subject:'owner'},
@@ -47,11 +47,13 @@ test('RENDER-01 unknown pins cannot expose data or acquire write controls, even 
   assert.equal(await button('Open Private row 1').count(),0);
   assert.equal(await page.getByLabel('New Private').count(),0);
   assert.equal(await page.locator('#type option').count(),2);
-  assert.doesNotMatch(await page.locator('body').innerText(),/unsafe-value|unsafe-config/);
-  await page.getByLabel('New Title').fill('Example');
+  assert.doesNotMatch(await page.locator('body').innerText(),/unsafe-value|unsafe-config|unsafe-unbound/);
+  assert.equal(await page.getByLabel(/Unverified/).count(),0);
+  assert.equal(await page.locator('#grid tbody tr:first-child input').count(),0);
+  await page.getByLabel('New Time hours',{exact:true}).fill('1');
   await button('Add row').click();
   await page.getByText('Row added.',{exact:true}).waitFor();
-  assert.deepEqual(writes,[['POST','/v1/tables/T/rows',{values:{title:'Example'}}]]);
+  assert.deepEqual(writes,[['POST','/v1/tables/T/rows',{values:{known:{seconds:3600}}}]]);
   table.fields[2].typeRef.required=true;
   await button('Policy test').click();
   await page.getByText('Required · use a supported renderer').waitFor();
