@@ -85,6 +85,14 @@ Open that cell, choose **Add** and enter 5 minutes. The preview shows 20 minutes
 
 Refresh is manual. Drafts and queues stay in memory for this connected tab and disappear on reload or disconnection. If a write succeeds and the following refresh requires sign-in, the status confirms the saved action. Sign in again to inspect it before sending further edits. The separate offline playground is independent.
 
+## Review sharing
+
+Use a host with the independent approval link configured. Open **Sharing** as the owner. Enter one subject per line. **Apply by** limits when this tab can use approval. **Read access ends** limits how long recipients can read. The first defaults to session end and the second to access until revoked. Dates entered here use your local time.
+
+Choose **Review read access** or **Revoke**. Keep the original tab open and check the approval site's address, signed-in account, resource, recipients and times. If the browser blocks the new tab, choose **Open approval page**. The external site can reuse the existing login. Choose **Approve** or **Cancel** there. The original tab checks the host and applies the exact request once. Use the host's grant list to check the result after a lost connection.
+
+Closing the new tab leaves the request pending. **Stop waiting** stops this renderer. End the PIMS session to invalidate unused requests. Signing out preserves grants already in effect. Older hosts that accept direct sharing writes need an upgrade.
+
 ## Supported editors
 
 If another revision arrives or the proposal closes while you are drafting, the editor preserves your work and offers **Use draft for a new proposal**. Nothing is submitted automatically. During delivery you can keep typing. Discard and other cell actions wait for the response.
