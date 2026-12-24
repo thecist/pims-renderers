@@ -50,7 +50,9 @@ The renderer reads only public settings from its own `/auth.json`. It binds the 
 
 ## Review a typed cell
 
-Sign in with Cognito. As the owner, open **New field** and choose **Duration** or **Tags**. You can set a limit, restrict tags to a list and choose when to require approval. Add required fields before creating any rows.
+Sign in with Cognito. As the owner, open **New field** and choose **Duration** or **Tags**. Each new field needs a verified type that this renderer supports. An empty catalog disables creation. Existing text fields remain accessible during the transition. You can set a limit, restrict tags to a list and choose when to require approval. Add required fields before creating any rows.
+
+The [3.0.0 packages](https://github.com/thecist/pims-types/releases/tag/v3.0.0) use the same type API as 2.0.0 but need separate editor support. If only those releases are installed, this table shows read-only placeholders for their fields and disables **Add field**. Use a compatible API client for String values and review. Keep the exact packages for older fields installed.
 
 ### Resolution lists in development
 
