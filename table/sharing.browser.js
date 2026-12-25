@@ -28,6 +28,8 @@ test('AUTH-04/05/07 only an approved exact request is applied, including revocat
       if (path===root) return send(table);
       if (path===root+'/rows') return send({rows:[]});
       if (path===root+'/grants') return send({grants});
+      if (path==='/v1/workspace/grants') return send({grants:[]});
+      if (path==='/v1/groups') return send({groups:[{id:'G',name:'Family',members:['ada','jo']}]});
       if (path===changes+'/'+pending.length) return send({id:String(pending.length),status:state});
     }
     if (path===changes && req.method()==='POST') {
@@ -58,7 +60,7 @@ test('AUTH-04/05/07 only an approved exact request is applied, including revocat
   await external.waitForURL('https://independent.example/#request-1');
   assert.equal(await external.evaluate(()=>window.opener===null),true);
   assert.deepEqual(pending[0],{action:'grant',useBefore:null,grants:['ada','jo'].map(subject=>({
-    subject,permission:'read',expiresAt:null}))});
+    subject,permission:'read:view',effect:'allow',expiresAt:null}))});
   assert.deepEqual(mutations,[]);
   state='cancelled';
   await page.getByText('Request cancelled. Access is unchanged.',{exact:true}).waitFor();
@@ -73,8 +75,25 @@ test('AUTH-04/05/07 only an approved exact request is applied, including revocat
   assert.deepEqual(pending.at(-1),{action:'revoke',grantIds:['G0'],useBefore:null});
   assert.equal(mutations.length,1);
   state='approved';
-  await page.getByText('Access revoked.',{exact:true}).waitFor();
+  await page.getByText('Rule removed.',{exact:true}).waitFor();
   assert.deepEqual(mutations,[['approved',{}],['approved',{}]]);
+  await page.selectOption('#audience','group');
+  await page.selectOption('#effect','deny');
+  await page.selectOption('#permission-kind','write:view');
+  await page.locator('#grant').click();
+  await page.locator('#approval-link').waitFor();
+  assert.deepEqual(pending.at(-1),{action:'grant',useBefore:null,grants:[
+    {groupId:'G',permission:'write:view',effect:'deny',expiresAt:null}]});
+  state='cancelled';
+  await page.getByText('Request cancelled. Access is unchanged.',{exact:true}).waitFor();
+  await page.selectOption('#audience','snapshot');
+  await page.locator('#grant').click();
+  await page.locator('#approval-link').waitFor();
+  assert.deepEqual(pending.at(-1).grants,['ada','jo'].map(subject=>({
+    subject,permission:'write:view',effect:'deny',expiresAt:null})));
+  state='cancelled';
+  await page.getByText('Request cancelled. Access is unchanged.',{exact:true}).waitFor();
+  await page.selectOption('#audience','accounts');
   unsafe=true;
   await page.locator('#recipient').fill('eva');
   await page.locator('#grant').click();

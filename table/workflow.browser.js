@@ -38,6 +38,7 @@ test('owner workflow with independent cell and session responses', async t => {
       if (path === '/v1/tables') return send({workspace:{name:'Fixture'},tables:[table]});
       if (path === '/v1/tables/T') return send(table);
       if (path.endsWith('/grants')) return send({grants:[]});
+      if (path==='/v1/groups') return send({groups:[]});
       if (path.endsWith('/rows')) return send({rows:[{id:'R',values:{D:state.value}}]});
       if (path.endsWith('/cells/D')) return send({state,version:1,history:[],proposals});
       throw Error('Unexpected route '+path);

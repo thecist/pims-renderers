@@ -256,6 +256,13 @@ details form {
   margin-top: 16px !important;
 }
 #sharing-controls { margin:0; padding:0; border:0; min-width:0 }
+#sharing-controls .inline { gap:12px; flex-wrap:wrap; margin:14px 0 }
+#sharing-controls label { max-width:100%; min-width:0 }
+#sharing-controls select { display:block; margin-top:5px; max-width:100% }
+#sharing-controls summary { cursor:pointer; font-weight:600 }
+#rule-note, #members-now { font-size:.9rem; color:#425750; overflow-wrap:anywhere }
+#grants li[data-effect="deny"] span { color:#932f27 }
+#grants li { border-bottom:1px solid #dee6e1; justify-content:space-between }
 #sharing-controls small, #approval-site { font-size:.82rem; color:#50665e }
 #sharing-controls textarea { display:block; min-width:16rem; max-width:100%; margin-top:5px;
   font:inherit; padding:8px; border:1px solid #adbbb2; border-radius:6px; resize:vertical }

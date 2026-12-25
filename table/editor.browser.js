@@ -31,6 +31,7 @@ test('RENDER-01 unknown pins cannot expose data or acquire write controls, even 
     }))});
     if (path==='/v1/tables') return send({workspace:{name:'Fixture'},tables:[table]});
     if (path==='/v1/tables/T') return send(table);
+    if (path==='/v1/groups') return send({groups:[]});
     if (path.endsWith('/grants')) return send({grants:[]});
     if (path.endsWith('/rows')) return send({rows:[{id:'R',values:{unverified:'unsafe-unbound',known:{seconds:1},
       unknown:{secret:'unsafe-value'}}}]});
@@ -75,5 +76,28 @@ test('RENDER-01 unknown pins cannot expose data or acquire write controls, even 
   await page.getByText('Decision recorded.',{exact:true}).waitFor();
   assert.deepEqual(writes[1],['POST','/v1/tables/T/rows/R/cells/known/decisions',
     {proposalId:'P', revision:1, headVersion:1, action:'acceptProposed'}]);
+  assert.equal(writes.length,2);
+  await page.keyboard.press('Escape');
+  table.access='write';
+  table.fields[2].typeRef.required=false;
+  await button('Policy test').click();
+  await page.getByText('Can edit',{exact:true}).waitFor();
+  assert.ok(await page.locator('#new-field').isHidden());
+  assert.ok(await page.locator('#sharing').isHidden());
+  await button('Add row').waitFor();
+  await button('Open Time row 1').click();
+  await button('Submit').waitFor();
+  await button('Withdraw').waitFor();
+  for (const name of ['Accept proposed value','Reject','Return to author','Keep current value']) {
+    assert.equal(await button(name).count(),0);
+  }
+  await page.keyboard.press('Escape');
+  table.access='read';
+  await button('Policy test').click();
+  await page.locator('#permission').filter({hasText:'Read only'}).waitFor();
+  assert.equal(await button('Add row').count(),0);
+  await button('Open Time row 1').click();
+  await page.locator('#cell[open]').waitFor();
+  assert.equal(await button('Submit').count(),0);
   assert.equal(writes.length,2);
 });
