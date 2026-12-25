@@ -38,34 +38,45 @@ export function editableReleases(catalog, additional = []) {
   });
 }
 
+const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+const shape = (value, names) => record(value) && Object.keys(value).length === names.length &&
+  names.every(k => Object.hasOwn(value,k));
+
+// Check the wire shape before revealing controls. The host verifies the
+// installation and validates settings against the release's signed schema.
+function bindingShape(ref) {
+  if (!shape(ref,['pin','settings','required','approval']) || !shape(ref.pin,keys) ||
+      !record(ref.settings) || typeof ref.required !== 'boolean') return false;
+  if (['manual','automatic','allowPartial'].includes(ref.approval)) return true;
+  if (!shape(ref.approval,['automatic'])) return false;
+  const kinds = ref.approval.automatic;
+  return Array.isArray(kinds) && kinds.length <= 3 && kinds.length === new Set(kinds).size &&
+    kinds.every(kind => ['Apply','Partial','Return'].includes(kind));
+}
+
 export function releaseFor(field, releases) {
-  return releases.find(item => matches(field?.typeRef?.pin,item));
+  if (!bindingShape(field?.typeRef)) return undefined;
+  return releases.find(item => matches(field.typeRef.pin,item));
 }
 
 export function editorFor(field, releases) {
-  const ref = field?.typeRef;
-  if (ref?.id === 'pims.text' && ref.version === '1.0.0' && Object.keys(ref).length === 2) return 'text';
   return releaseFor(field,releases)?.name ?? null;
 }
 
 // An optional unfamiliar column can be omitted. Creating a row that requires
 // an unfamiliar value must wait for a renderer that understands that field.
-export function rowValues(fields, inputs, existing, releases) {
+export function rowValues(fields, inputs, releases) {
   const values = {};
   for (const field of fields) {
     const editor = editorFor(field, releases);
     const input = inputs.get(field.id);
     if (!editor) {
-      if (input || (!existing && field.typeRef?.required)) throw Error('Unsupported field is read-only.');
+      if (inputs.has(field.id) || field.typeRef?.required) throw Error('Unsupported field is read-only.');
       continue;
     }
-    if (editor === 'text') {
-      if (input && (!existing || input.value !== (existing.values[field.id] ?? ''))) values[field.id] = input.value;
-    } else if (!existing) {
-      const value = input?.read();
-      if (value !== undefined) values[field.id] = value;
-      else if (field.typeRef.required) throw Error('Enter a value for '+field.name+'.');
-    }
+    const value = input?.read();
+    if (value !== undefined) values[field.id] = value;
+    else if (field.typeRef.required) throw Error('Enter a value for '+field.name+'.');
   }
   return values;
 }

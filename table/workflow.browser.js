@@ -12,9 +12,9 @@ test('owner workflow with independent cell and session responses', async t => {
   const origin = 'http://127.0.0.1:' + server.address().port;
   const browser = await chromium.launch({channel:process.env.PIMS_BROWSER_CHANNEL || undefined});
   t.after(() => browser.close());
-  const pin = {...supported[0],name:'duration',apiVersion:'2.0.0',settingsSchema:{}};
+  const {editor,...pin} = supported[0];
   const table = {id:'T',name:'Trial',access:'owner',
-    fields:[{id:'D',name:'Time',typeRef:{pin,required:false}}]};
+    fields:[{id:'D',name:'Time',typeRef:{pin,required:false,settings:{},approval:'manual'}}]};
   const state = {present:true,value:{seconds:60}};
   const receipt = {proposalId:'existing', revision:1, mine:true, author:{subject:'owner'},
     submission:{kind:'edit',request:{baseVersion:1,inputs:['+1m']},proposed:state},
@@ -34,7 +34,7 @@ test('owner workflow with independent cell and session responses', async t => {
         return send({});
       }
       if (expire && writes.length) return route.fulfill({status:401,json:{}});
-      if (path === '/v1/types') return send({packages:[pin]});
+      if (path === '/v1/types') return send({packages:[{...pin,name:editor,apiVersion:'2.0.0',settingsSchema:{}}]});
       if (path === '/v1/tables') return send({workspace:{name:'Fixture'},tables:[table]});
       if (path === '/v1/tables/T') return send(table);
       if (path.endsWith('/grants')) return send({grants:[]});
