@@ -92,7 +92,7 @@ export function cellPanel(root, { api, action, node, status, openTable, supporte
     const local = drafts.get(path) ?? {};
     drafts.set(path, local);
     const { version, state, proposals } = cell;
-    const canEdit = table.access === 'owner';
+    const canEdit = table.access === 'owner' || table.access === 'write';
     // Local actions swap the editor synchronously. Never leave a detached
     // draft accepting keystrokes while waiting for a network response.
     if (anchor && canEdit) repaint = () => {
@@ -361,7 +361,7 @@ export function cellPanel(root, { api, action, node, status, openTable, supporte
             restored));
         }
       }
-      if (!decision && canEdit) {
+      if (!decision && table.access === 'owner') {
         for (const offer of preview.resolutions ?? []) {
           const block=node('section');
           const summary=offer.kind==='Return'?'Return all · no new version':

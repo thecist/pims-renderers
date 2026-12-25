@@ -54,6 +54,7 @@ function status(message, error = false) {
 }
 function disconnect() {
   stopSharing();
+  renderGrants(null,[],[],[]);
   ++generation;
   panel.reset();
   releases = [];
@@ -163,7 +164,7 @@ async function connect(origin, { jwt, username, subject }) {
     grant_type: 'urn:ietf:params:oauth:grant-type:token-exchange',
     subject_token_type: 'urn:ietf:params:oauth:token-type:jwt',
     subject_token: jwt,
-    scope: 'tables:read tables:write grants:manage'
+    scope: 'read:view write:view manage:grants'
   });
   $('jwt').value = '';
   token = session.access_token;
@@ -274,10 +275,17 @@ async function openTable(id) {
   $('empty-copy').textContent = 'Opening table…';
   $('empty').hidden = false;
   const base = '/v1/tables/' + id;
-  let table, data, grants;
+  let table, data, grants = [], inherited = [], groups = [];
   try {
     [table, data] = await Promise.all([api(base), api(base + '/rows')]);
-    grants = table.access === 'owner' ? (await api(base + '/grants')).grants : [];
+    if (table.access === 'owner') {
+      const [direct, workspace, directory] = await Promise.all([
+        api(base + '/grants'), api('/v1/workspace/grants'), api('/v1/groups')
+      ]);
+      grants = direct.grants;
+      inherited = workspace.grants;
+      groups = directory.groups;
+    }
   } catch (error) {
     if (turn === generation) $('empty-copy').textContent = 'This table could not be opened.';
     throw error;
@@ -288,7 +296,7 @@ async function openTable(id) {
   for (const button of $('tables').children)
     button.setAttribute('aria-current', String(button.dataset.id === id));
   $('table-title').textContent = table.name;
-  $('permission').textContent = table.access === 'owner' ? 'Owner' : 'Read only';
+  $('permission').textContent = table.access === 'owner' ? 'Owner' : table.access === 'write' ? 'Can edit' : 'Read only';
   $('type').value = '';
   selectType();
   toggleField(false);
@@ -297,7 +305,7 @@ async function openTable(id) {
   $('field-name').value = $('recipient').value = '';
   $('grant-end').value = $('apply-by').value = '';
   renderRows(table, data.rows);
-  renderGrants(table, grants);
+  renderGrants(table, grants, inherited, groups);
   $('empty').hidden = true;
   $('detail').hidden = false;
   status(table.name + ' opened.');
@@ -344,7 +352,7 @@ function renderRows(table, rows) {
     tr.insertCell().textContent = 'This table has no fields yet.';
     return;
   }
-  const owner = table.access === 'owner';
+  const canEdit = table.access === 'owner' || table.access === 'write';
   const head = grid.createTHead().insertRow();
   if (!table.fields.length) head.append(node('th', 'Row'));
   for (const field of table.fields) {
@@ -362,7 +370,7 @@ function renderRows(table, rows) {
       suggestions.set(field,[...new Set(rows.flatMap(row => row.values[field.id] ?? []))].sort());
     }
   }
-  if (owner) head.append(node('th', ''));
+  if (canEdit) head.append(node('th', ''));
   const body = grid.createTBody();
   function rowEditor(row, index) {
     const tr = body.insertRow(),
@@ -380,7 +388,7 @@ function renderRows(table, rows) {
         const inspect = node('button',undefined,'cell-value');
         inspect.append(displayValue(editor,{present:Object.hasOwn(row.values,field.id),value:row.values[field.id]}));
         inspect.setAttribute('aria-label', 'Open ' + field.name + ' row ' + (index + 1));
-        if (owner) panel.decorate(inspect,table.id,row.id,field);
+        if (canEdit) panel.decorate(inspect,table.id,row.id,field);
         action(inspect, 'click', () => panel.show(table, row.id, field, undefined, inspect));
         td.append(inspect);
         continue;
@@ -389,7 +397,7 @@ function renderRows(table, rows) {
       inputs.set(field.id,control);
       td.append(control.element);
     }
-    if (!owner) return;
+    if (!canEdit) return;
     const actions = tr.insertCell();
     if (row || !inputs.size || table.fields.some(f => !editorFor(f, releases) && f.typeRef?.required)) return;
     const button = node('button', 'Add row');
@@ -401,19 +409,66 @@ function renderRows(table, rows) {
     });
   }
   rows.forEach(rowEditor);
-  if (owner && table.fields.length) rowEditor(null, rows.length);
+  if (canEdit && table.fields.length) rowEditor(null, rows.length);
 }
 
-function renderGrants(table, grants) {
+let directory = [];
+function selectedGroup(id) {
+  return directory.find(g => g.id === $(id).value);
+}
+function audienceChanged() {
+  const accounts = $('audience').value === 'accounts';
+  $('group-label').hidden = accounts;
+  $('account-label').hidden = !accounts;
+  $('recipient').disabled = !accounts;
+  $('recipient-group').disabled = accounts;
+  const deny = $('effect').value==='deny', read = $('permission-kind').value==='read:view';
+  $('rule-note').textContent = deny ?
+    (read ? 'Deny reading and editing, even if another rule allows them.' :
+      'Block editing. Reading can still be allowed.') :
+    (read ? 'Allow reading. A matching deny always wins.' :
+      'Allow reading, adding rows and proposing cell edits. Field review rules and denies still apply.');
+}
+function groupChanged() {
+  const create = $('group-action').value==='createGroup';
+  $('group-name-label').hidden = !create;
+  $('group-name').disabled = !create;
+  $('group-edit-label').hidden = create;
+  $('edit-group').disabled = create;
+  $('group-members').required = !create;
+  $('members-now').textContent = create ? 'Leave the list empty to start with no members.' :
+    'Current members · '+(selectedGroup('edit-group')?.members.join(', ') || 'None');
+}
+for (const id of ['audience','effect','permission-kind']) $(id).onchange = audienceChanged;
+for (const id of ['group-action','edit-group']) $(id).onchange = groupChanged;
+
+function renderGrants(table, grants, inherited, groups) {
+  directory = groups;
   $('grants').replaceChildren();
-  for (const grant of grants) {
-    const li = node('li'),
-      revoke = node('button', 'Revoke');
-    revoke.setAttribute('aria-label', 'Revoke ' + grant.subject);
-    li.append(node('span', grant.subject + ' · read · ' + (grant.expiresAt ?
-      'ends ' + new Date(grant.expiresAt).toLocaleString() : 'until revoked')), revoke);
-    $('grants').append(li);
-    action(revoke, 'click', () => share(table.id, {action:'revoke', grantIds:[grant.id]}));
+  $('grant-form').reset();
+  $('group-form').reset();
+  for (const id of ['recipient-group','edit-group']) {
+    $(id).replaceChildren(...groups.map(g=>new Option(g.name,g.id)));
+  }
+  for (const id of ['audience','group-action']) {
+    for (const option of [...$(id).options].slice(1)) option.disabled = !groups.length;
+  }
+  audienceChanged();
+  groupChanged();
+  for (const [source,rules] of [['view',grants],['workspace',inherited]]) {
+    for (const grant of rules) {
+      const li = node('li'), revoke = node('button','Revoke');
+      const who = grant.groupId ? 'Group · '+(groups.find(g=>g.id===grant.groupId)?.name ?? grant.groupId) :
+        grant.subject;
+      const where = source==='view'?'This view':'All workspace views';
+      const what = (grant.effect==='deny'?'Deny ':'Allow ')+(grant.permission==='write:view'?'editing':'reading');
+      li.dataset.effect = grant.effect;
+      revoke.setAttribute('aria-label','Revoke '+who+' · '+what+' · '+where);
+      li.append(node('span',who+' · '+what+' · '+where+' · '+(grant.expiresAt ?
+        'ends '+new Date(grant.expiresAt).toLocaleString() : 'until revoked')),revoke);
+      $('grants').append(li);
+      action(revoke,'click',()=>share(table.id,{action:'revoke',grantIds:[grant.id]},source));
+    }
   }
 }
 let waiting;
@@ -438,10 +493,10 @@ function deadline(id) {
   return date.toISOString();
 }
 
-async function share(id, scope) {
+async function share(id, scope, target = 'view') {
   if (waiting || active?.id !== id || active.access !== 'owner') return;
   const input = { ...scope, useBefore:deadline('apply-by') };
-  const root = '/v1/tables/' + id + '/sharing-requests';
+  const root = (target==='workspace'?'/v1/workspace':'/v1/tables/'+id)+'/sharing-requests';
   const current = waiting = {};
   $('sharing-controls').disabled = true;
   status('Preparing your approval link…');
@@ -477,7 +532,7 @@ async function share(id, scope) {
       status('Applying the approved request…');
       await api(path+'/apply','POST',{});
       if (waiting !== current) return;
-      return refreshAfterWrite(scope.action === 'grant' ? 'Read access granted.' : 'Access revoked.',
+      return refreshAfterWrite(scope.action === 'grant' ? 'Rules saved.' : scope.action === 'revoke' ? 'Rule removed.' : 'Group saved.',
         () => openTable(id));
     }
   } finally {
@@ -486,12 +541,25 @@ async function share(id, scope) {
   }
 }
 
-action($('grant-form'), 'submit', async () => {
-  const subjects = $('recipient').value.split(/\r?\n/).map(value => value.trim()).filter(Boolean);
-  if (!subjects.length || new Set(subjects).size !== subjects.length)
+function accounts(id,allowEmpty=false) {
+  const subjects = $(id).value.split(/\r?\n/).map(value=>value.trim()).filter(Boolean);
+  if ((!allowEmpty && !subjects.length) || new Set(subjects).size!==subjects.length)
     throw Error('Enter a different account on each line.');
-  const expiresAt = deadline('grant-end');
-  await share(active.id, {action:'grant', grants:subjects.map(subject=>({subject, permission:'read', expiresAt}))});
+  return subjects;
+}
+action($('grant-form'), 'submit', async () => {
+  const audience = $('audience').value, group = selectedGroup('recipient-group');
+  const rule = {effect:$('effect').value,permission:$('permission-kind').value,expiresAt:deadline('grant-end')};
+  const grants = audience==='group' ? [{groupId:group.id,...rule}] :
+    (audience==='snapshot'?group.members:accounts('recipient')).map(subject=>({subject,...rule}));
+  if (!grants.length) throw Error('This group has no members yet.');
+  await share(active.id,{action:'grant',grants},$('grant-target').value);
+});
+
+action($('group-form'),'submit',async()=>{
+  const action = $('group-action').value, create = action==='createGroup';
+  const target = create ? {name:$('group-name').value.trim()} : {groupId:selectedGroup('edit-group').id};
+  await share(active.id,{action,...target,members:accounts('group-members',create)},'workspace');
 });
 
 window.addEventListener('pageshow', (event) => {

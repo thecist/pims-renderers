@@ -81,15 +81,19 @@ Open that cell, choose **Add** and enter 5 minutes. The preview shows 20 minutes
 1. Try **Queue revision**, then enter a different change before selecting **Submit queued revision**. Only the queued instructions are sent. The later change stays in the draft.
 2. On a field that requires review, submit two proposals from the same version. Approve one and compare the other preview with its original proposal. Choose the current value, the exact proposal or an offered resolution when available. A different change needs its own proposal.
 3. Reopen a returned or partially approved revision with **Revise locally**. Only unresolved steps return after a partial approval. Check the draft and submit explicitly.
-4. Grant a second account read access under **Sharing**. That account can inspect committed values. Only owners can write, submit or decide, including approval of their own work. Row and table deletion remain disabled until recovery and retention are designed.
+4. Grant a second account read access under **Sharing**. That account can inspect committed values. Give a writer edit access to add rows and submit revisions. Owners control fields, creation, manual review and sharing. Row and table deletion remain disabled until recovery and retention are designed.
 
 Refresh is manual. Drafts and queues stay in memory for this connected tab and disappear on reload or disconnection. If a write succeeds and the following refresh requires sign-in, the status confirms the saved action. Sign in again to inspect it before sending further edits. The separate offline playground is independent.
 
 ## Review sharing
 
-Use a host with the independent approval link configured. Open **Sharing** as the owner. Enter one subject per line. **Apply by** limits when this tab can use approval. **Read access ends** limits how long recipients can read. The first defaults to session end and the second to access until revoked. Dates entered here use your local time.
+Use a format 5 host with independent approval configured. Open **Sharing** as the owner. Set an allow or deny on this view or all current and future workspace views. **Edit** includes reading. A read deny hides the view and blocks edits. A write deny blocks editing even when another grant would allow it. Confirm removal to lift a deny before it expires.
 
-Choose **Review read access** or **Revoke**. Keep the original tab open and check the approval site's address, signed-in account, resource, recipients and times. If the browser blocks the new tab, choose **Open approval page**. The external site can reuse the existing login. Choose **Approve** or **Cancel** there. The original tab checks the host and applies the exact request once. Use the host's grant list to check the result after a lost connection.
+Use **Accounts** to enter one verified subject per line. Under **Manage workspace groups**, create a group or add or remove named accounts. **Group** follows membership. **Current members as individuals** sends a fixed list of accounts. Check the exact list on the independent page. Membership changes also show which group rules are affected.
+
+**Apply by** limits when this tab can use the approval. **Rule ends** controls how long the rule lasts. The first defaults to session end and the second to until revoked. Dates entered here use your local time. A fresh login can use surviving grants.
+
+Choose **Review rule** or **Revoke**. Keep the original tab open and check the approval site's address, signed-in account, resource, recipients and times. If the browser blocks the new tab, choose **Open approval page**. The external site can reuse the existing login. Choose **Approve** or **Cancel** there. The original tab checks the host and applies the exact request once. Use the host's grant list to check the result after a lost connection.
 
 Closing the new tab leaves the request pending. **Stop waiting** stops this renderer. End the PIMS session to invalidate unused requests. Signing out preserves grants already in effect. Older hosts that accept direct sharing writes need an upgrade.
 

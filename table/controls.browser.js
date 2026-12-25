@@ -46,6 +46,7 @@ test('RENDER-02 human-readable table controls', async t => {
       if (path === '/v1/tables') return send({tables:[table]});
       if (path === '/v1/tables/A') return send(table);
       if (path.endsWith('/grants')) return send({grants:[]});
+      if (path==='/v1/groups') return send({groups:[]});
       if (path.endsWith('/rows')) return send({rows:currentRows});
       const [,row,field] = path.match(/\/rows\/(.)\/cells\/(.)$/);
       const value = currentRows.find(x => x.id===row).values[field];

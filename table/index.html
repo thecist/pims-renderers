@@ -102,23 +102,72 @@
             <div class="data"><table id="grid" aria-label="Table rows"></table></div>
             <details id="sharing">
               <summary>Sharing</summary>
-              <p>Review changes on your approval page. Keep this tab open to finish.</p>
+                <p>Review each change on your approval page. Keep this tab open to finish.</p>
               <fieldset id="sharing-controls">
                 <label>Apply by (local time)
                   <input type="datetime-local" id="apply-by" aria-describedby="apply-note" />
                 </label>
                 <small id="apply-note">Leave blank to allow approval until this session ends.</small>
                 <form id="grant-form" class="inline">
-                  <label>Recipient subjects, one per line
+                    <label>Apply to
+                      <select id="grant-target">
+                        <option value="view">This view</option>
+                        <option value="workspace">All workspace views, including future views</option>
+                      </select>
+                    </label>
+                    <label>Recipient
+                      <select id="audience">
+                        <option value="accounts">Accounts</option>
+                        <option value="group">Group, including future members</option>
+                        <option value="snapshot">Current members as individuals</option>
+                      </select>
+                    </label>
+                    <label id="account-label">Account subjects, one per line
                     <textarea id="recipient" rows="2" required placeholder="Subject from your issuer"></textarea>
                   </label>
-                  <label>Read access ends (local time)
+                    <label id="group-label" hidden>Group
+                      <select id="recipient-group"></select>
+                    </label>
+                    <label>Rule
+                      <select id="effect"><option value="allow">Allow</option><option value="deny">Deny</option></select>
+                    </label>
+                    <label>Permission
+                      <select id="permission-kind">
+                        <option value="read:view">Read</option>
+                        <option value="write:view">Edit</option>
+                      </select>
+                    </label>
+                    <label>Rule ends (local time)
                     <input type="datetime-local" id="grant-end" aria-describedby="end-note" />
-                    <small id="end-note">Leave blank for access until revoked.</small>
+                      <small id="end-note">Leave blank to keep the rule until revoked.</small>
                   </label>
-                  <button id="grant">Review read access</button>
+                    <button id="grant">Review rule</button>
                 </form>
+                  <p id="rule-note"></p>
                 <ul id="grants"></ul>
+                  <details id="groups">
+                    <summary>Manage workspace groups</summary>
+                    <form id="group-form" class="inline">
+                      <label>Change
+                        <select id="group-action">
+                          <option value="createGroup">Create a group</option>
+                          <option value="addMembers">Add members</option>
+                          <option value="removeMembers">Remove members</option>
+                        </select>
+                      </label>
+                      <label id="group-name-label">Group name
+                        <input id="group-name" required maxlength="160" />
+                      </label>
+                      <label id="group-edit-label" hidden>Group
+                        <select id="edit-group"></select>
+                      </label>
+                      <label>Account subjects, one per line
+                        <textarea rows="2" id="group-members"></textarea>
+                      </label>
+                      <button>Review group change</button>
+                    </form>
+                    <p id="members-now"></p>
+                  </details>
               </fieldset>
               <div hidden id="approval-pending">
                 <a id="approval-link" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Open approval page</a>

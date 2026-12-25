@@ -11,6 +11,9 @@ test('the table UI serves its own assets without a host or database', async t =>
   assert.deepEqual(await (await fetch(origin + '/editors.json')).json(), []);
   const page = await (await fetch(origin + '/')).text();
   assert.doesNotMatch(page, /Delete (row|table)|value="(review|propose)"/);
+  for (const value of ['allow','deny','read:view','write:view','group','snapshot','addMembers','removeMembers']) {
+    assert.ok(page.includes('value="'+value+'"'), 'Missing sharing choice '+value);
+  }
   for (const [path, mime] of [['/', 'text/html'], ['/app.js', 'text/javascript'],
     ['/editors.js', 'text/javascript'], ['/controls.js', 'text/javascript'], ['/values.js', 'text/javascript'],
      ['/cells.js', 'text/javascript'], ['/cognito.js', 'text/javascript'], ['/style.css', 'text/css']]) {

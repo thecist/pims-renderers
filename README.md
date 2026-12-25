@@ -10,7 +10,7 @@ Only one process can use the selected callback port. If the previous combined de
 
 ## Development
 
-The [typed cell walkthrough](table/README.md#review-a-typed-cell) covers API 2 discovery, field setup, queued edits and review. Field creation and editing require a recognized, installed release. Edits go through the cell proposal workflow. Direct grants are read-only. Owners may approve their own submissions. Recovery and deletion policy are still under review, so row and table deletion are disabled.
+The [typed cell walkthrough](table/README.md#review-a-typed-cell) covers API 2 discovery, field setup, queued edits and review. A recognized installed release is required for editing. Writers add rows and propose changes. Owners control fields, manual approval and [sharing with accounts and groups](table/README.md#review-sharing). Row and table deletion remain disabled.
 
 ```sh
 npm ci --ignore-scripts
