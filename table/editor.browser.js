@@ -77,7 +77,10 @@ test('RENDER-01 unknown pins cannot expose data or acquire write controls, even 
   assert.deepEqual(writes[1],['POST','/v1/tables/T/rows/R/cells/known/decisions',
     {proposalId:'P', revision:1, headVersion:1, action:'acceptProposed'}]);
   assert.equal(writes.length,2);
-  await page.keyboard.press('Escape');
+  // The success message can appear while the saved cell is still reloading.
+  // Close the refreshed dialog before switching the fixture to another role.
+  await button('Close').click();
+  await page.locator('#cell').waitFor({state:'hidden'});
   table.access='write';
   table.fields[2].typeRef.required=false;
   await button('Policy test').click();
@@ -91,7 +94,8 @@ test('RENDER-01 unknown pins cannot expose data or acquire write controls, even 
   for (const name of ['Accept proposed value','Reject','Return to author','Keep current value']) {
     assert.equal(await button(name).count(),0);
   }
-  await page.keyboard.press('Escape');
+  await button('Close').click();
+  await page.locator('#cell').waitFor({state:'hidden'});
   table.access='read';
   await button('Policy test').click();
   await page.locator('#permission').filter({hasText:'Read only'}).waitFor();

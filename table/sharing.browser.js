@@ -29,7 +29,11 @@ test('AUTH-04/05/07 only an approved exact request is applied, including revocat
       if (path===root+'/rows') return send({rows:[]});
       if (path===root+'/grants') return send({grants});
       if (path==='/v1/workspace/grants') return send({grants:[]});
-      if (path==='/v1/groups') return send({groups:[{id:'G',name:'Family',members:['ada','jo']}]});
+      if (path==='/v1/groups') return send({groups:[
+        {id:'G',name:'Family',members:['ada','jo']},
+        {id:'M',name:'Mixed',members:['ada','owner']},
+        {id:'O',name:'Owner only',members:['owner']}
+      ]});
       if (path===changes+'/'+pending.length) return send({id:String(pending.length),status:state});
     }
     if (path===changes && req.method()==='POST') {
@@ -93,7 +97,29 @@ test('AUTH-04/05/07 only an approved exact request is applied, including revocat
     subject,permission:'write:view',effect:'deny',expiresAt:null})));
   state='cancelled';
   await page.getByText('Request cancelled. Access is unchanged.',{exact:true}).waitFor();
+  // ACCESS-06/09 A fixed batch can omit an owner without changing the group.
+  await page.selectOption('#recipient-group','O');
+  const list=page.locator('#snapshot-members');
+  await list.waitFor();
+  assert.equal(await list.inputValue(),'owner');
+  await list.fill('');
+  const before=pending.length;
+  await page.locator('#grant').click();
+  assert.equal(await list.evaluate(e=>e.validity.valueMissing),true);
+  assert.equal(pending.length,before);
+  await page.selectOption('#recipient-group','M');
+  assert.equal(await list.inputValue(),'ada\nowner');
+  await list.fill('ada');
+  await page.selectOption('#effect','allow');
+  await page.locator('#grant').click();
+  await page.locator('#approval-link').waitFor();
+  assert.deepEqual(pending.at(-1).grants,[
+    {subject:'ada',permission:'write:view',effect:'allow',expiresAt:null}]);
+  state='cancelled';
+  await page.getByText('Request cancelled. Access is unchanged.',{exact:true}).waitFor();
   await page.selectOption('#audience','accounts');
+  assert.equal(await list.isVisible(),false);
+  assert.equal(await list.isDisabled(),true);
   unsafe=true;
   await page.locator('#recipient').fill('eva');
   await page.locator('#grant').click();

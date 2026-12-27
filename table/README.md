@@ -89,7 +89,7 @@ Refresh is manual. Drafts and queues stay in memory for this connected tab and d
 
 Use a format 5 host with independent approval configured. Open **Sharing** as the owner. Set an allow or deny on this view or all current and future workspace views. **Edit** includes reading. A read deny hides the view and blocks edits. A write deny blocks editing even when another grant would allow it. Confirm removal to lift a deny before it expires.
 
-Use **Accounts** to enter one verified subject per line. Under **Manage workspace groups**, create a group or add or remove named accounts. **Group** follows membership. **Current members as individuals** sends a fixed list of accounts. Check the exact list on the independent page. Membership changes also show which group rules are affected.
+Use **Accounts** to enter one verified subject per line. Under **Manage workspace groups**, create a group or add or remove named accounts. **Group** follows membership. **Current members as individuals** copies the members into an editable list. Remove your own account if present. Only the listed accounts receive individual rules. Editing the list leaves group membership unchanged. Check the exact list on the independent page. Membership changes also show which group rules are affected.
 
 **Apply by** limits when this tab can use the approval. **Rule ends** controls how long the rule lasts. The first defaults to session end and the second to until revoked. Dates entered here use your local time. A fresh login can use surviving grants.
 

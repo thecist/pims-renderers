@@ -128,6 +128,10 @@
                     <label id="group-label" hidden>Group
                       <select id="recipient-group"></select>
                     </label>
+                    <label id="snapshot-label" hidden>Individual recipients, one per line
+                      <textarea id="snapshot-members" rows="3" required disabled aria-describedby="snapshot-note"></textarea>
+                      <small id="snapshot-note">Remove your own account if listed. Editing this list leaves the group unchanged.</small>
+                    </label>
                     <label>Rule
                       <select id="effect"><option value="allow">Allow</option><option value="deny">Deny</option></select>
                     </label>

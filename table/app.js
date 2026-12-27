@@ -416,9 +416,15 @@ let directory = [];
 function selectedGroup(id) {
   return directory.find(g => g.id === $(id).value);
 }
-function audienceChanged() {
+function audienceChanged(event) {
   const accounts = $('audience').value === 'accounts';
+  const snapshot = $('audience').value === 'snapshot';
   $('group-label').hidden = accounts;
+  $('snapshot-label').hidden = !snapshot;
+  $('snapshot-members').disabled = !snapshot;
+  if (snapshot && (event?.target === $('audience') || event?.target === $('recipient-group'))) {
+    $('snapshot-members').value = selectedGroup('recipient-group').members.join('\n');
+  }
   $('account-label').hidden = !accounts;
   $('recipient').disabled = !accounts;
   $('recipient-group').disabled = accounts;
@@ -439,7 +445,7 @@ function groupChanged() {
   $('members-now').textContent = create ? 'Leave the list empty to start with no members.' :
     'Current members · '+(selectedGroup('edit-group')?.members.join(', ') || 'None');
 }
-for (const id of ['audience','effect','permission-kind']) $(id).onchange = audienceChanged;
+for (const id of ['audience','recipient-group','effect','permission-kind']) $(id).onchange = audienceChanged;
 for (const id of ['group-action','edit-group']) $(id).onchange = groupChanged;
 
 function renderGrants(table, grants, inherited, groups) {
@@ -551,8 +557,7 @@ action($('grant-form'), 'submit', async () => {
   const audience = $('audience').value, group = selectedGroup('recipient-group');
   const rule = {effect:$('effect').value,permission:$('permission-kind').value,expiresAt:deadline('grant-end')};
   const grants = audience==='group' ? [{groupId:group.id,...rule}] :
-    (audience==='snapshot'?group.members:accounts('recipient')).map(subject=>({subject,...rule}));
-  if (!grants.length) throw Error('This group has no members yet.');
+    accounts(audience==='snapshot'?'snapshot-members':'recipient').map(subject=>({subject,...rule}));
   await share(active.id,{action:'grant',grants},$('grant-target').value);
 });
 
