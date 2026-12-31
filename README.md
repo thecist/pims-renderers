@@ -1,5 +1,7 @@
 # PIMS renderers
 
+[Pages for Windows](pages/README.md) is a standalone writing app. [Download the installer](https://github.com/thecist/pims-renderers/releases/latest/download/PIMS-Pages-Setup.exe) for a first installation or update. Device notes work offline. Shared notebooks use a configured PIMS host.
+
 The [table renderer](table/README.md) is a browser client for the public PIMS API. The [type playground](playground/README.md) is a separate offline development tool. Neither requires a database credential or a cloud account.
 
 ## Table renderer

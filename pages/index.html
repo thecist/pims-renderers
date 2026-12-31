@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="editor-style-nonce" content="__EDITOR_NONCE__">
+<title>Pages · PIMS</title>
+<link rel="stylesheet" href="/pages/style.css">
+<link rel="stylesheet" href="/common/settings.css">
+<link rel="modulepreload" href="/common/writer.js">
+<script type="module" src="/pages/app.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to writing</a>
+<aside id="sidebar" aria-label="Navigation">
+  <div class="workspace">
+    <button id="workspace" aria-haspopup="dialog"><span class="brand">P</span><strong id="workspace-name">On this device</strong><i data-icon="swap"></i></button>
+    <button id="collapse" aria-label="Hide sidebar" title="Hide sidebar" data-icon="side"></button>
+  </div>
+  <div class="tools">
+    <button id="find"><i data-icon="search"></i>Search <kbd>Ctrl K</kbd></button>
+    <button id="new"><i data-icon="pen"></i>New page <kbd>Alt N</kbd></button>
+  </div>
+  <div id="nav-scroll">
+    <section id="views"><h2>Notebooks</h2><div id="notebooks"></div></section>
+    <section id="fav"><h2>Favorites</h2><div id="stars"></div></section>
+    <div class="section-label"><h2 id="section-label">Pages</h2><button data-icon="refresh" aria-label="Refresh" title="Refresh" id="refresh"></button></div>
+    <nav id="list" aria-label="Pages"></nav>
+  </div>
+  <div id="bottom">
+    <button id="connect"><i data-icon="cloud"></i><span>Connect to PIMS</span></button>
+    <button id="settings"><i data-icon="settings"></i>Settings</button>
+  </div>
+</aside>
+<button id="shade" aria-label="Close sidebar"></button>
+<main id="content" tabindex="-1">
+  <header>
+    <button id="reveal" data-icon="side" aria-label="Show sidebar" title="Show sidebar"></button>
+    <div id="crumb"><span id="folder"></span><span class="sep">/</span><strong id="current">Untitled</strong></div>
+    <div id="actions">
+      <span role="status" id="status"></span>
+      <button class="primary" id="submit">Save to PIMS</button>
+      <button id="star" title="Favorite" aria-label="Favorite" data-icon="star"></button>
+      <button id="toc" title="Page outline" aria-label="Page outline" data-icon="order"></button>
+      <button id="more" title="Page menu" aria-label="Page menu" data-icon="dots"></button>
+    </div>
+  </header>
+  <div id="scroll">
+    <div id="paper">
+      <div id="format" role="group" aria-label="Text formatting"></div>
+      <div id="editor-panel"></div>
+      <div id="empty">
+        <h1 id="lead">Your pages</h1><p id="explain"></p>
+        <button id="begin" class="primary">New page</button>
+      </div>
+      <div id="prompt">Type <button id="slash" title="Insert a block">/</button> for commands</div>
+    </div>
+  </div>
+  <footer><span id="measure"></span><span id="reconnecting" role="status" hidden>Reconnecting…</span>
+    <button id="new-version" title="View the latest approved text without closing your draft" hidden></button>
+    <span id="mode"></span></footer>
+  <div id="notice" role="status" hidden></div>
+</main>
+<dialog id="dialog" aria-labelledby="dialog-title">
+  <div class="dialog-head"><h2 id="dialog-title"></h2><button id="close" data-icon="close" aria-label="Close"></button></div>
+  <div id="dialog-body"></div>
+</dialog>
+</body></html>

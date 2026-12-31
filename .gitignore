@@ -9,3 +9,9 @@ test-results/
 coverage/
 /PIMS-Type-Playground.html
 *.local.html
+/common/editor.js
+/pages/bundle.js
+/common/licenses.txt
+/pages/windows/dist/
+/pages/windows/app/
+*.env

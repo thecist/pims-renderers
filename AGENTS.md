@@ -1,5 +1,7 @@
 # Working on PIMS renderers
 
+For [Pages on Windows](pages/README.md), keep the application ID, profile and storage origin stable. Run the desktop checks in addition to the renderer suite. Never package a connection file or a device profile. Use a reviewed release tag for distribution. The installer must leave the writer in control of closing an open document.
+
 After the initial commit on `main`, start each change on a branch from `main` for review through a pull request. Keep local credentials, generated releases and private conversations out of Git.
 
 Keep each renderer in its own directory. Use the published host API. The playground is an optional development tool. Keep installed package snapshots out of Git. Run `npm test` before committing.

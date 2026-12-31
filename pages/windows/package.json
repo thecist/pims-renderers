@@ -1,0 +1,60 @@
+{
+  "name": "pims-pages",
+  "productName": "PIMS Pages",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Write and organize notes on this device or in your PIMS workspace.",
+  "author": "thecist",
+  "repository": "https://github.com/thecist/pims-renderers",
+  "main": "app/main.cjs",
+  "scripts": {
+    "prepareApp": "node build.mjs",
+    "package": "npm run prepareApp && electron-builder --win nsis --x64 --publish never",
+    "test": "node test/run.mjs"
+  },
+  "devDependencies": {
+    "electron": "45.8.3",
+    "electron-builder": "26.18.0",
+    "@resvg/resvg-js": "2.6.2"
+  },
+  "build": {
+    "appId": "dev.thecist.pims.pages",
+    "asar": true,
+    "files": [
+      "app/**",
+      "package.json"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "app/pages.ico",
+      "executableName": "PIMS Pages"
+    },
+    "nsis": {
+      "artifactName": "PIMS-Pages-Setup.exe",
+      "oneClick": false,
+      "allowElevation": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": false,
+      "deleteAppDataOnUninstall": false,
+      "createDesktopShortcut": true,
+      "runAfterFinish": false,
+      "differentialPackage": false,
+      "include": "installer.nsh"
+    },
+    "electronLanguages": [
+      "en-US"
+    ],
+    "npmRebuild": false,
+    "publish": null,
+    "electronFuses": {
+      "runAsNode": false,
+      "enableCookieEncryption": true,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "enableEmbeddedAsarIntegrityValidation": true,
+      "onlyLoadAppFromAsar": true,
+      "grantFileProtocolExtraPrivileges": false
+    },
+    "electronDist": "node_modules/electron/dist"
+  }
+}
