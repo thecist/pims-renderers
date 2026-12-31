@@ -32,6 +32,10 @@ async function waitFor(condition) {
   throw Error('Timeout on '+condition+' '+await js('document.body.innerText.slice(-250)'));
 }
 async function prepareLogin() {
+  const digest='sha256:'+'a'.repeat(64);
+  const operation={id:'pims.text.replace@1',kind:'replace',digest};
+  const onlyShared={id:digest,digest,version:'1.0.0',manifestDigest:digest,standardsDigest:digest,
+    apiVersion:'2.0.0',operations:[operation]};
   server=http.createServer((req,res)=>{
     apiCalls.push([req.method,req.url,req.headers.authorization]);
     res.setHeader('Access-Control-Allow-Origin',origin);
@@ -46,14 +50,15 @@ async function prepareLogin() {
     }
     if(req.headers.authorization!=='Bearer test-only')return res.writeHead(401).end();
     if(req.url==='/v1/tables')return res.end(JSON.stringify({tables:[],workspace:{name:'Test workspace'}}));
-    if(req.url==='/v1/types')return res.end(JSON.stringify({packages:[]}));
+    if(req.url==='/v1/types')return res.end(JSON.stringify({packages:[onlyShared]}));
     if(req.url==='/v1/session' && req.method==='DELETE')return res.writeHead(204).end();
     res.writeHead(404).end();
   });
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   writeFileSync(join(profile,'connection.env'),[
     'PIMS_COGNITO_HOST=http://127.0.0.1:'+server.address().port,'PIMS_COGNITO_POOL_ID=us-west-2_Example',
-    'PIMS_COGNITO_PREFIX=fixture','PIMS_COGNITO_CLIENT_ID=client','PIMS_USE_REGISTERED_LOGOUT=4174'
+    'PIMS_COGNITO_PREFIX=fixture','PIMS_COGNITO_CLIENT_ID=client','PIMS_USE_REGISTERED_LOGOUT=4174',
+    'PIMS_RENDERER_OPERATIONS='+JSON.stringify([operation])
   ].join('\n'));
   const provider='https://fixture.auth.us-west-2.amazoncognito.com';
   session.defaultSession.protocol.handle('https',req=>{
@@ -101,6 +106,8 @@ async function run() {
     await waitFor("document.querySelector('#connect').innerText.includes('temporary')");
     assert.equal(exchanges,1);
     await click('#connect');
+    assert.equal(await js("document.querySelector('dialog').innerText.includes('Create a notebook')"),false,
+      'A shared operation cannot initialize a new notebook');
     await js("Array.from(document.querySelectorAll('dialog button')).find(b=>b.innerText.includes('Sign out')).click();true");
     await waitFor("document.querySelector('#connect').innerText.includes('Connect to PIMS') && !sessionStorage.getItem('pims.logoutUnconfirmed')");
     assert.ok(apiCalls.some(([method,path])=>method==='DELETE'&&path==='/v1/session'));

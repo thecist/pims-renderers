@@ -25,6 +25,8 @@ PIMS_COGNITO_PREFIX=example
 
 Replace the examples with the deployment's public identifiers. Register the callback as the sign-out URL too, or set `PIMS_USE_REGISTERED_LOGOUT=4174` for the existing `http://127.0.0.1:4174/` logout registration. For direct OIDC use `PIMS_AUTH_HOST`, `PIMS_AUTH_CLIENT_ID` and `PIMS_OIDC_ISSUER`. For managed OAuth replace the issuer with `PIMS_AUTH_SERVER` or enable HTTPS discovery with `PIMS_AUTH_DISCOVER=true`. Never include client secrets, database credentials, passwords or tokens. External identity redirects outside the configured login origin are blocked.
 
+Operators can supply `PIMS_RENDERER_OPERATIONS` as a JSON array of independently reviewed `{id, kind, digest}` records. Each digest pins a complete operation envelope. Check the pins before accepting a connection. Leave the list empty unless reviewed. An advertised operation alone does not enable editing.
+
 The workspace menu separates device notes, the owner's workspace and shared views. **Save to PIMS** creates a new row. **Submit** sends a proposal. Optional auto-submit sends edits to existing pages after two quiet seconds. Field approval rules still apply. Only authorized users can review proposals and adjust field settings. Approved edits appear live while the window is visible. Check an overlapping change before submitting. Unsent PIMS edits live in memory. Save a device copy or export them before closing. A reload can resume an active session. Closing the app ends its local renewal process.
 
 ## Build and verify

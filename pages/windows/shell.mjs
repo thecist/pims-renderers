@@ -2,6 +2,7 @@ import { app, BrowserWindow, dialog, nativeTheme, session, shell } from 'electro
 import { join } from 'node:path';
 import { readFile, writeFile, rename, stat } from 'node:fs/promises';
 import { appOrigin, connectionFields, desktopRouter, installerURL, navigation, publicSettings, releaseURL } from './routes.mjs';
+import { operationPins } from '../../common/editors.js';
 
 export async function openPages({hidden=false}={}) {
   const profile=app.getPath('userData');
@@ -30,13 +31,16 @@ export async function openPages({hidden=false}={}) {
       if(!info.isFile() || info.size>32768) throw Error();
       const text=await readFile(filePaths[0],'utf8');
       const fields=connectionFields(text);
+      const pins=operationPins(JSON.parse(fields.PIMS_RENDERER_OPERATIONS ?? '[]'));
+      const review=pins.length ? '\n\nAlso trust these reviewed editing operations?\n'+
+        pins.map(op=>op.id+'  '+op.digest).join('\n') : '';
       const url=new URL(fields.PIMS_COGNITO_HOST ?? fields.PIMS_AUTH_HOST);
       const authority=fields.PIMS_AUTH_SERVER || fields.PIMS_OIDC_ISSUER ||
         (fields.PIMS_COGNITO_PREFIX ? fields.PIMS_COGNITO_PREFIX+'.auth.'+
         fields.PIMS_COGNITO_POOL_ID.split('_')[0]+'.amazoncognito.com' : 'Discovery on this host');
       const answer=await dialog.showMessageBox(win,{type:'question',buttons:['Cancel','Use connection'],
         defaultId:0,cancelId:0,message:'Use these PIMS login settings?',
-        detail:'Host  '+url.origin+'\nSign-in  '+authority+'\n\nOnly use a connection from a trusted operator. Device notes stay on this computer.'});
+        detail:'Host  '+url.origin+'\nSign-in  '+authority+review+'\n\nOnly use a connection from a trusted operator. Device notes stay on this computer.'});
       if(answer.response!==1 || !atHome()) return null;
       const next=await publicSettings(text);
       await writeFile(file+'.tmp',next.source,{mode:0o600});
