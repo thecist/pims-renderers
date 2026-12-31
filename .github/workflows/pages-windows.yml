@@ -1,0 +1,85 @@
+name: Pages for Windows
+
+on:
+  pull_request:
+    paths: ['pages/**', 'common/**', 'test/**', 'build.mjs', 'package*.json', '.github/workflows/pages-windows.yml']
+  push:
+    tags: ['pages-v*']
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      - name: Verify release version
+        if: github.ref_type == 'tag'
+        run: |
+          $version = (Get-Content pages/windows/package.json -Raw | ConvertFrom-Json).version
+          if ($version -notmatch '^\d+\.\d+\.\d+$' -or $env:GITHUB_REF_NAME -cne "pages-v$version") { throw 'Tag must match Pages version' }
+      - run: npm ci --ignore-scripts --no-audit
+      - run: npm --prefix pages/windows ci --ignore-scripts --no-audit
+      - run: node pages/windows/node_modules/electron/install.js
+      - run: npm test
+      - run: npx --no-install playwright install chromium --only-shell
+      - run: npm run test:browser
+      - run: npm run pages:windows
+      - name: Test installation and in-place upgrade
+        working-directory: pages/windows
+        env:
+          PAGES_RUNNER: ${{ runner.environment }}
+        run: ./test/install.ps1
+      - name: Checksum
+        working-directory: pages/windows/dist
+        run: |
+          $name = 'PIMS-Pages-Setup.exe'
+          $sha = (Get-FileHash -Algorithm SHA256 -LiteralPath $name).Hash.ToLowerInvariant()
+          "$sha  $name" | Set-Content "$name.sha256" -Encoding ascii
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pages-windows-x64
+          path: |
+            pages/windows/dist/PIMS-Pages-Setup.exe
+            pages/windows/dist/PIMS-Pages-Setup.exe.sha256
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  publish:
+    if: github.event_name == 'push' && github.ref_type == 'tag' && github.repository == 'thecist/pims-renderers'
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pages-windows-x64
+      - name: Release the tested installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          sed -i 's/\r$//' PIMS-Pages-Setup.exe.sha256
+          sha256sum --check PIMS-Pages-Setup.exe.sha256
+          cat > notes.md <<EOF
+          [Download PIMS Pages for Windows x64](https://github.com/$GH_REPO/releases/download/$GITHUB_REF_NAME/PIMS-Pages-Setup.exe)
+
+          Use the same installer for a first install or an update. Save your work and close Pages before updating. Device notes, favorites and preferences stay in your Windows profile.
+
+          Write locally without an account or a running server. Connect to a configured PIMS host to use shared notebooks, live approved edits and optional auto-submit. Browser device notes stay in their original profile.
+
+          This build is unsigned. Windows may show an unknown publisher warning. The SHA-256 file lets you check the download.
+
+          [Setup, storage and sign-in](https://github.com/$GH_REPO/blob/$GITHUB_REF_NAME/pages/README.md)
+          EOF
+          gh release create "$GITHUB_REF_NAME" --verify-tag --latest --title "PIMS Pages ${GITHUB_REF_NAME#pages-v} for Windows" --notes-file notes.md PIMS-Pages-Setup.exe PIMS-Pages-Setup.exe.sha256

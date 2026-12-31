@@ -1,0 +1,42 @@
+#field-config {
+  width:min(454px,92vw); max-height:84vh; padding:22px; color:#202a37;
+  border:1px solid #dde3e8; border-radius:14px; box-shadow:0 20px 64px #12233725;
+}
+#field-config::backdrop {background:#10271f38}
+#field-config h2 {font-size:18px;margin:0 0 12px}
+#field-config .settings-form {--rail:#f7f8fa;--line:#ced7e2;--soft:#546476}
+button.field-menu {float:right; padding:1px 8px 5px; background:transparent; color:#566476;line-height:1;font-size:18px}
+button.field-menu:hover {background:#e6ebf1}
+button.proposal-count {display:block;background:transparent;color:#506078;padding:3px 6px;font-size:12px;margin:4px 0 0}
+button.proposal-count.pending {color:#824900;background:#fff0ce}
+button.proposal-count:hover {text-decoration:underline}
+.settings-form, .page-review {display:block;min-width:0;font-size:14px}
+.settings-form fieldset {border:0;padding:0;margin:0;min-width:0}
+.settings-form label, #dialog-body .settings-form label {display:block;font-weight:500;margin:14px 0 6px}
+.settings-form label.settings-toggle,#dialog-body .settings-toggle {
+  display:flex;align-items:center;gap:10px;line-height:1.4;font-weight:400;
+}
+.settings-form input[type="checkbox"] {width:16px;height:16px;margin:0;flex-shrink:0;accent-color:var(--accent,#245989)}
+.settings-form input:not([type="checkbox"]),.settings-form select,.settings-form textarea,.page-review select {
+  display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box;
+  margin:6px 0 0;font:inherit;color:inherit;background:var(--bg,#fff);
+  border:1px solid var(--line);border-radius:7px;padding:9px 10px;font-weight:400;
+}
+.settings-form details {border-top:1px solid var(--line);margin:17px 0 0;padding:12px 0}
+.settings-form details > summary {margin:0;font-size:14px;cursor:pointer;font-weight:500}
+.settings-form .settings-hint,.page-review .settings-hint,#dialog-body .settings-hint {
+  font-size:13px;line-height:1.45;color:var(--soft);margin:5px 0 9px;overflow-wrap:anywhere;
+}
+.settings-error, #dialog-body .settings-error {margin:8px 0;color:var(--danger,#a42d28)}
+.settings-error:empty {display:none}
+.settings-actions {display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:8px}
+#dialog-body .settings-actions button {width:auto;padding:7px 14px}
+#dialog-body .page-review, #dialog-body .settings-form {padding:0 10px 10px}
+.page-review article {margin-top:16px;padding:14px 0 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.review-head {display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.review-head span,.page-review small {color:var(--soft);font-size:12px}
+#dialog-body .page-review pre {font:inherit;line-height:1.5;border-radius:8px;max-height:165px;margin:5px 0 11px}
+.page-review summary {font-size:13px;color:var(--soft);margin:10px 0 6px}
+#dialog-body .page-review button {margin-top:6px;justify-content:center}
+.page-review .secondary {border:1px solid var(--line)}
+.page-review .review-next {color:var(--link);font-size:13px}
