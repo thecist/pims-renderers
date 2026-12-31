@@ -789,7 +789,7 @@ export function writer(ui) {
       return workspace === 'device' || !!(view && destination(view, releases));
     },
     get canSetup() {
-      return home && releases.some((p) => p.name === 'string');
+      return home && releases.some((p) => !p.shared && p.name === 'string');
     },
     management,
     cancelAutoSubmit:()=>auto?.cancel(),

@@ -19,7 +19,8 @@ function Invoke-PagesSetup([string]$file, [int]$expected = 0) {
 function Test-PagesInstall([string]$expected) {
     $entry = @(Get-PagesInstall)
     if ($entry.Count -ne 1 -or $entry[0].DisplayVersion -ne $expected) { throw "Expected one Pages $expected registration." }
-    $exe = ($entry[0].DisplayIcon -replace ',0$','').Trim('"')
+    $icon = ($entry[0].DisplayIcon -replace ',0$','').Trim('"')
+    $exe = Join-Path (Split-Path $icon) 'PIMS Pages.exe'
     if (!(Test-Path -LiteralPath $exe -PathType Leaf)) { throw "Missing installed executable at $exe" }
     $env:PAGES_TEST_APP = Join-Path (Split-Path $exe) 'resources\app.asar\app'
     return $exe
@@ -44,4 +45,13 @@ Invoke-PagesSetup $previous 3
 $null = Test-PagesInstall $version
 node test/run.mjs read login
 if ($LASTEXITCODE) { throw 'Installed app failed upgrade or login checks.' }
-Write-Output "Fresh setup, upgrade to $version, downgrade refusal, note, favorite and session checks passed."
+# Boot the installed executable itself as well as the instrumented archive.
+# The disposable runner has no real credentials, notes, or other Pages users.
+$app = Start-Process -FilePath $after -WindowStyle Hidden -PassThru
+if ($app.WaitForExit(6500)) { throw 'Installed Pages quit during startup.' }
+if (!(Get-ChildItem -LiteralPath (Join-Path $env:APPDATA 'PIMS Pages') -Force)) {
+    throw 'The installed executable did not initialize its own profile.'
+}
+Invoke-PagesSetup $setup 2
+if ($app.HasExited) { throw 'Setup closed a running Pages instance.' }
+Write-Output "Fresh setup, upgrade to $version, downgrade refusal, note, favorite, session and open-app protection passed."

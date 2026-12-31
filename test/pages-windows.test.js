@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { followPages } from '../pages/live.js';
+import { editableReleases, supported } from '../common/editors.js';
 import { appOrigin, navigation, publicSettings, desktopRouter, releaseURL } from '../pages/windows/routes.mjs';
 
 const env = 'PIMS_COGNITO_HOST=http://127.0.0.1:8081\nPIMS_COGNITO_CLIENT_ID=client\n' +
@@ -37,6 +38,27 @@ test('AUTH-01 RENDER-15 restrict app, login and callback navigation to the chose
     'file:///C:/example',appOrigin+'/etc',settings.host+'/',settings.logout+'?code=secret',releaseURL])
     assert.equal(navigation(url,settings),'deny',url);
   assert.equal(navigation(settings.domain,null),'deny');
+});
+
+test('RENDER-14 Windows retains independently pinned operations and rejects unreviewed changes', async()=>{
+  const pin=supported.find(p=>p.editor==='string');
+  const operation={id:'pims.text.replace@1',kind:'replace',digest:pin.digest};
+  const data=ops=>env+'\nPIMS_RENDERER_OPERATIONS='+JSON.stringify(ops);
+  const settings=await publicSettings(data([operation]));
+  const { config }=await publicSettings(settings.source);
+  const route=desktopRouter({connection:async()=>config,active:()=>true});
+  const request=path=>route(new Request(appOrigin+path)).then(response=>response.json());
+  assert.deepEqual(await request('/operations.json'),[]);
+  await request('/auth.json');
+  const approved=await request('/operations.json');
+  assert.deepEqual(approved,[operation]);
+  const release={...pin,version:'0.0.1',apiVersion:'2.0.0',operations:[operation],standardsDigest:pin.digest};
+  assert.equal(editableReleases([release],[],approved)[0].name,'string');
+  const changed={...release,operations:[{...operation,digest:'sha256:'+'f'.repeat(64)}]};
+  assert.deepEqual(editableReleases([changed],[],approved),[]);
+  for(const invalid of [[operation,operation],[{...operation,digest:'bad'}],[{...operation,kind:'insert'}],{}])
+    await assert.rejects(publicSettings(data(invalid)));
+  assert.deepEqual(await request('/operations.json'),approved);
 });
 
 test('RENDER-15 only Pages assets can load, no default provider and no fallback to other services',async()=>{

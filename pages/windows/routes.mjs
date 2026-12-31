@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { parseEnv } from 'node:util';
 import { loginConfig } from '../../common/config.js';
+import { operationPins } from '../../common/editors.js';
 import { renewalRoutes } from '../../common/renewal.js';
 
 // A private Electron session serves this origin without opening a TCP port.
@@ -12,7 +13,7 @@ const allowed = new Set([
   'PIMS_COGNITO_HOST', 'PIMS_COGNITO_POOL_ID', 'PIMS_COGNITO_CLIENT_ID',
   'PIMS_COGNITO_PREFIX', 'PIMS_USE_REGISTERED_LOGOUT', 'PIMS_RENEW_IDLE_SECONDS',
   'PIMS_RENEW_MAX_SECONDS', 'PIMS_AUTH_HOST', 'PIMS_AUTH_CLIENT_ID',
-  'PIMS_AUTH_SERVER', 'PIMS_AUTH_DISCOVER', 'PIMS_OIDC_ISSUER'
+  'PIMS_AUTH_SERVER', 'PIMS_AUTH_DISCOVER', 'PIMS_OIDC_ISSUER', 'PIMS_RENDERER_OPERATIONS'
 ]);
 
 export function connectionFields(text) {
@@ -22,14 +23,16 @@ export function connectionFields(text) {
 
 export async function publicSettings(text) {
   const fields = connectionFields(text);
+  const operations = operationPins(JSON.parse(fields.PIMS_RENDERER_OPERATIONS ?? '[]'));
   const config = await loginConfig(fields);
   if (!config || config.host === appOrigin || config.host === config.logout?.slice(0,-1))
     throw Error('Choose a PIMS host separate from Pages.');
   const source = Object.entries(fields).map(([key,value]) => {
+    if (key==='PIMS_RENDERER_OPERATIONS') return key + '=' + JSON.stringify(operations);
     if (/["\\\r\n]/.test(value)) throw Error('Invalid connection setting.');
     return key + '="' + value + '"';
   }).join('\n') + '\n';
-  return { config,source };
+  return { config:{...config,operations},source };
 }
 
 export function navigation(input, config) {
@@ -110,7 +113,7 @@ export function desktopRouter({asset, connection, send, forward, active=()=>fals
       }
       return reply(JSON.stringify(config),'application/json');
     }
-    if (path === '/operations.json' || path === '/editors.json') return reply('[]','application/json');
+    if (path === '/operations.json') return reply(JSON.stringify(config?.operations ?? []),'application/json');
     if (path === '/common/editor.js') return reply(await asset('editor.js'),'text/javascript');
     if (path === '/common/licenses.txt') return reply(await asset('licenses.txt'));
     if (path !== '/pages/' && path !== '/') return reply(null,'text/plain',404);
