@@ -1,6 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { managedLogin } from '../common/managed.js';
+import { sessionResource } from '../common/oauth.js';
+
+test('AUTH-12 ACCESS-08 a writer who can run actions still discovers tables',()=>{
+  for (const scope of ['write:view','tables:write','read:view','tables:read'])
+    assert.equal(sessionResource('run:action '+scope),'tables',scope);
+  assert.equal(sessionResource('run:action'),'registrations');
+});
 
 const host='https://store.example', server='https://accounts.example';
 const settings={host,server,clientId:'web',scope:'read:view',redirect:'https://app.example/'};
