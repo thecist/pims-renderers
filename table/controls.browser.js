@@ -98,19 +98,20 @@ test('RENDER-02 human-readable table controls', async t => {
       id:'sha256:0013b9df125825004ebb7aa4b4f77605339197ead4cda194e7865184da73544d',
       digest:'sha256:02e4d2570b819bf336f20b2a8e638e4b3745ec072ebd3f683a5fa76427b89eed',
       manifestDigest:'sha256:f75d8c8aeb3d19f42654b8f62356d8400b54744ed16a05b9da479063443fd2ae'};
-    for(const catalog of [packages,[],[string]]){
-      const installed = catalog === packages;
+    const mismatched={...string,manifestDigest:'sha256:'+'0'.repeat(64)};
+    for(const [catalog,names] of [[packages,['Duration','Tags']],[[],[]],[[string],['String']],[[mismatched],[]]]){
+      const installed = names.length>0;
       const {page,button,writes}=await setup(t,{catalog});
       await button('New field').click();
       await page.locator('#field-name').fill('Notes');
       assert.deepEqual(await page.locator('#type option').allTextContents(),
-        installed ? ['Choose a type','Duration','Tags'] : ['Choose a type']);
+        ['Choose a type',...names]);
       assert.equal(await button('Add field').isDisabled(),true);
       if (!installed) assert.match(await page.locator('#add-field').innerText(),/no supported field types/i);
       await page.locator('#field-name').press('Enter');
       assert.deepEqual(writes,[]);
       if (installed) {
-        await page.locator('#type').selectOption({label:'Tags'});
+        await page.locator('#type').selectOption({label:names.at(-1)});
         assert.equal(await button('Add field').isEnabled(),true);
       }
     }

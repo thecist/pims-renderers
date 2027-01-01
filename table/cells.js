@@ -1,3 +1,4 @@
+import { operationForm } from './operations.js';
 import { displayValue, draftModel, fieldSummary, positionPicker, valueControl } from './controls.js';
 import { changedTags, describeEdit, valueLabel } from './values.js';
 
@@ -37,7 +38,7 @@ function sameJSON(a,b) {
 }
 
 export function cellPanel(root, { api, action, node, status, openTable, supported, refreshAfterWrite, suggestions,
-  orderedTags = () => false }) {
+  shared = () => undefined, orderedTags = () => false, graphemes = () => false }) {
   const drafts = new Map();
   const pathFor = (tableId,rowId,field) => '/v1/tables/'+tableId+'/rows/'+rowId+'/cells/'+field.id;
   let ticket = 0;
@@ -52,7 +53,7 @@ export function cellPanel(root, { api, action, node, status, openTable, supporte
       const value = draft.state.present ? changedTags(draft.state.value,draft.model.changes) : draft.model.tags;
       anchor.replaceChildren(displayValue(editor,{present:true,value}));
     }
-    if (draft?.dirty || local.queued) {
+    if (draft?.dirty || local.queued || local.operation) {
       anchor.append(node('span',local.queued?'Queued':'Draft','draft-mark'));
     }
   }
@@ -73,7 +74,7 @@ export function cellPanel(root, { api, action, node, status, openTable, supporte
     close();
     drafts.clear();
   }
-  async function show(table, rowId, field, snapshot, anchor, submitNow) {
+  async function show(table, rowId, field, snapshot, anchor, submitNow, jumpToReview=false) {
     if (!field || !supported(field)) {
       close();
       status('This type is read-only in this renderer.');
@@ -95,7 +96,7 @@ export function cellPanel(root, { api, action, node, status, openTable, supporte
     const canEdit = table.access === 'owner' || table.access === 'write';
     // Local actions swap the editor synchronously. Never leave a detached
     // draft accepting keystrokes while waiting for a network response.
-    if (anchor && canEdit) repaint = () => {
+    if (anchor && canEdit && !shared(field)) repaint = () => {
       anchor.replaceChildren(displayValue(supported(field),state));
       decorate(anchor,table.id,rowId,field);
     };
@@ -109,7 +110,7 @@ export function cellPanel(root, { api, action, node, status, openTable, supporte
       if ((latest.get(p.proposalId)?.revision ?? 0) < p.revision) latest.set(p.proposalId,p);
     }
     function revisable(p) {
-      return p?.mine && canEdit && latest.get(p.proposalId) === p &&
+      return p?.mine && !p.registration && canEdit && latest.get(p.proposalId) === p &&
         (!p.decision || ['return','partial'].includes(p.decision.outcome));
     }
     const controls = [];
@@ -153,6 +154,22 @@ export function cellPanel(root, { api, action, node, status, openTable, supporte
       }
     }
     const editor = supported(field);
+    const operations=shared(field);
+    if (operations) {
+      const title=node('div',undefined,'title');
+      title.append(node('h2',field.name+' · v'+version));
+      if (local.operation && !local.operation.pending) {
+        button(title,'Discard draft',()=>{
+          delete local.operation;
+          return redraw();
+        });
+      }
+      button(title,'Close',close);
+      root.append(title);
+      operationForm({root,node,button,shared:operations,field,state,version,valueLength:cell.valueLength,canEdit,local,send,saved});
+      if (!root.open) root.showModal();
+      return;
+    }
     if (anchor && canEdit && editor==='tag-set' && !local.queued &&
         !local.draft?.identity && (!local.draft?.dirty || local.draft.version===version)) {
       const draft = local.draft = local.draft?.dirty ? local.draft : fresh();
@@ -191,14 +208,16 @@ export function cellPanel(root, { api, action, node, status, openTable, supporte
     title.append(node('h2', field.name + ' · v' + version));
     button(title,'Refresh cell',() => reload('Cell updated.'));
     button(title,'Close',close);
-    root.append(title,node('p',fieldSummary(editor,field.typeRef),'hint'));
+    root.append(title,node('p',fieldSummary(editor,field.typeRef,graphemes(field)),'hint'));
 
     function valueLine(parent,label,state) {
       const line = node('div',undefined,'value-line');
       line.append(node('span',label,'caption'),displayValue(editor,state));
       parent.append(line);
     }
-    function edits(parent,items) {
+    function edits(parent,items,recorded=false) {
+      if (graphemes(field)) parent.append(node('small',
+        recorded ? 'Recorded positions in code points' : 'Input positions in visible characters'));
       const list = node('ol',undefined,'edits');
       for (const input of items) list.append(node('li',describeEdit(editor,input,orderedTags(field))));
       parent.append(list);
@@ -215,13 +234,13 @@ export function cellPanel(root, { api, action, node, status, openTable, supporte
       const item = node('div',undefined,'history-entry');
       const kind = {initialize:'Initial value',clear:'Cleared',edit:'Approved change'}[entry.kind];
       valueLine(item,'v'+entry.version+' · '+kind,entry.state);
-      if (entry.effectiveEdits.length) edits(item,entry.effectiveEdits);
+      if (entry.effectiveEdits.length) edits(item,entry.effectiveEdits,true);
       else if (entry.kind==='edit') item.append(node('p','Current value kept.'));
       history.append(item);
     }
 
     function fresh(identity,restore) {
-      return { identity, version, state, model:draftModel(editor,state,restore), dirty:restore!==undefined };
+      return { identity, version, state, model:draftModel(editor,state,restore,graphemes(field)), dirty:restore!==undefined };
     }
     function startDraft(identity, restore) {
       if (local.draft?.dirty && !confirm('Replace the current local draft?')) return;
@@ -293,7 +312,11 @@ export function cellPanel(root, { api, action, node, status, openTable, supporte
         });
       }
     }
-    if (proposals.length) root.append(node('h3','Proposals'));
+    const section=node('h3','Proposals');
+    if (proposals.length) {
+      section.tabIndex=-1;
+      root.append(section);
+    }
     for (const p of [...proposals].sort((a,b) => Number(!!a.decision) - Number(!!b.decision))) {
       const article = node('article');
       const { submission, decision, preview } = p;
@@ -305,6 +328,7 @@ export function cellPanel(root, { api, action, node, status, openTable, supporte
       const outcome = decision?.outcome ?? preview.kind;
       const badge = node('span',outcomes[outcome],'badge '+outcome);
       article.append(badge,node('strong',(p.mine?'You':p.author.subject)+' · revision '+p.revision));
+      if(p.registration)article.append(node('p','Action · '+p.registration.name+' · '+p.registration.invocationId));
       valueLine(article,'Proposed from v'+submission.request.baseVersion,submission.proposed);
       const selection = preview?.resolutions?.find(r=>r.id===preview.selectedId);
       if (selection) article.append(node('p','Type selection · '+selection.label));
@@ -323,7 +347,7 @@ export function cellPanel(root, { api, action, node, status, openTable, supporte
       intent(info,submission.request);
       if (preview?.effectiveEdits?.length) {
         info.append(node('p','Changes on approval'));
-        edits(info,preview.effectiveEdits);
+        edits(info,preview.effectiveEdits,true);
       }
       if (decision?.actor) {
         const action = {choose:'Selected an offered option',keep:'Kept the current value',
@@ -333,7 +357,7 @@ export function cellPanel(root, { api, action, node, status, openTable, supporte
       }
       if (applied?.effectiveEdits.length) {
         info.append(node('p','Changes applied'));
-        edits(info,applied.effectiveEdits);
+        edits(info,applied.effectiveEdits,true);
       }
       const decide = async (action,other = {}) => {
         await send('/decisions',{
@@ -355,7 +379,11 @@ export function cellPanel(root, { api, action, node, status, openTable, supporte
           work ?? (returned || staleTags ? [] : request.inputs);
         if (staleTags) article.append(node('p','The tags changed. Start a fresh revision from the current tags. Your original edits are shown above.'));
         else if (returned && !work) article.append(node('p','Use the submitted changes above to prepare a fresh revision.'));
-        const restored = state.present ? inputs : request.initialize;
+        // Never replay stale coordinates on unrelated text or drop later time steps.
+        const needsFresh=(editor==='string'&&(request.baseVersion!==version||decision?.outcome==='partial'))||
+          (editor==='milliseconds'&&(inputs?.length>1||typeof inputs?.[0]==='string'||request.baseVersion!==version));
+        if(needsFresh) article.append(node('p','Start from the current value. Original operations remain visible above.'));
+        const restored = needsFresh?undefined:state.present ? inputs : request.initialize;
         if (local.queued?.proposalId !== p.proposalId) {
           button(article,'Revise locally',() => startDraft({proposalId:p.proposalId, revision:p.revision+1},
             restored));
@@ -372,7 +400,7 @@ export function cellPanel(root, { api, action, node, status, openTable, supporte
             block.append(node('p','Returned to author'));
             edits(block,remaining(offer.unresolvedIndices));
           }
-          if (offer.effectiveEdits?.length) edits(detail(block,'Changes for this option'),offer.effectiveEdits);
+          if (offer.effectiveEdits?.length) edits(detail(block,'Changes for this option'),offer.effectiveEdits,true);
           article.append(block);
         }
         if (!preview.resolutions && preview.candidate) button(article,preview.kind==='Partial' ? 'Approve partial' : 'Approve',() => decide('approve'));
@@ -395,6 +423,11 @@ export function cellPanel(root, { api, action, node, status, openTable, supporte
     feedback.setAttribute('role','status');
     root.append(feedback);
     if (!root.open) root.showModal();
+    if(jumpToReview && proposals.length){
+      section.focus({preventScroll:true});
+      section.scrollIntoView({block:'start'});
+      return;
+    }
     const focus = root.querySelector('.draft input') ?? root.querySelector('button');
     if (snapshot) root.scrollTop = 0;
     focus?.focus({preventScroll:true});

@@ -1,3 +1,4 @@
+import { measured, scopeForLength } from './length.js';
 import { editableReleases, releaseFor, loadOperations } from './editors.js';
 import { currentField, settingsPath, reviewPath } from './field-settings.js';
 import { model, track, validate, observeChanges } from './text.js';
@@ -90,6 +91,7 @@ export function writer(ui) {
       if (!active.dirty && !active.m.pending) clear();
       else {
         active.cell = null;
+        delete active.measurement;
         delete active.latest;
         active.locked = true;
         active.note = { id: 'unsent', source: 'Unsent text', access: 'expired' };
@@ -235,13 +237,14 @@ export function writer(ui) {
       })
       .catch(() => ui.notice('Plain text mode. Markdown formatting could not load.'));
   }
-  function show(note, focus = true, cell) {
+  function show(note, focus = true, cell, scope=scopeForLength(note)) {
     const start = cell?.state?.value ?? note.value;
     active = {
       note,
       m: model(start,[],releaseFor(note.field,releases)?.inputUnit==='grapheme'),
       locked: !note.local && (!writable(note.access) || !!note.shared && !note.present),
       cell,
+      measurement: measured(scope,cell?.state,cell?.valueLength,cell?.version),
       dirty: false
     };
     ui.render();
@@ -257,6 +260,7 @@ export function writer(ui) {
     ui.render();
     if (note.local) return show(note, focus);
     const ticket = turn;
+    const scope=scopeForLength(note);
     opening=ticket;
     let cell;
     try {cell=await api(note.path);}
@@ -264,7 +268,7 @@ export function writer(ui) {
     if (ticket !== turn) return;
     const value = cell.state.present ? cell.state.value : '';
     Object.assign(note, { value, version: cell.version, present: cell.state.present });
-    show(note, focus, cell);
+    show(note, focus, cell, scope);
   }
   function fresh() {
     if (!leave()) return;
@@ -301,6 +305,7 @@ export function writer(ui) {
       current = active;
     // Keep the exact boundary of an in-flight batch. Typing can continue in
     // Pages while it travels, even if delivery later needs a manual retry.
+    const scope=scopeForLength(note);
     const sent=background?{count:m.ops.length,value:m.value}:current.autoRetry;
     const trailing=()=>sent && m.ops.length>sent.count
       ? {value:sent.value,rest:m.ops.slice(sent.count)}:undefined;
@@ -352,6 +357,8 @@ export function writer(ui) {
       } else {
         const receipt = await submitText(api, note, m, part);
         if(active!==current || active.note!==note)return;
+        const measurement=measured(scope,receipt.submission?.proposed,receipt.proposedLength,note.version);
+        if (measurement) current.measurement=measurement;
         delete current.autoRetry;
         if(sent)part=trailing();
         const outcome = receipt.decision?.outcome;
@@ -399,6 +406,7 @@ export function writer(ui) {
       const value = cell.state.present ? cell.state.value : '';
       Object.assign(note, { value, version: cell.version, present: cell.state.present });
       active.cell = cell;
+      active.measurement=measured(scope,cell.state,cell.valueLength,cell.version);
       if (part && (!cell.state.present || value !== part.value)) {
         active.locked=true;
         ui.notice(
@@ -538,6 +546,7 @@ export function writer(ui) {
     document.querySelector('dialog[open]')?.close();
     if(active?.dirty || active?.m.pending) {
       active.cell=null;
+      delete active.measurement;
       delete active.latest;
       active.note={id:'unsent',source:'Unsent text',access:'expired'};
       active.locked=true;
@@ -559,6 +568,7 @@ export function writer(ui) {
     const metadata=events.some(e=>e.kind==='field'||e.kind==='permissions');
     const sidebar=metadata || events.some(e=>e.kind==='row' || (e.kind==='cell' && !here(e)));
     const base=baseFor(table.id);
+    const scope=scopeForLength(page);
     const [cell,rows,definition]=await Promise.all([
       needCell?api(page.path):null, sidebar?api(base+'/rows'):null,
       metadata || (needCell && table.access!=='owner')?api(base):null
@@ -614,6 +624,7 @@ export function writer(ui) {
           Object.assign(page,{value:text,version:cell.version,present:cell.state.present});
           current.m=next;
           current.cell=cell;
+          current.measurement=measured(scope,cell.state,cell.valueLength,cell.version);
           delete current.latest;
           if(page.shared && !page.present) {
             current.locked=true;
@@ -687,6 +698,7 @@ export function writer(ui) {
       async decide(page,receipt,headVersion,choice){
         check();
         if(!pages.includes(page) || busy || receipt.decision) throw Error('Reopen the proposal to continue.');
+        const scope=scopeForLength(page);
         const {proposalId,revision}=receipt;
         let cell;
         ++liveEpoch;
@@ -708,7 +720,7 @@ export function writer(ui) {
           return 'Decision saved. Your unsent draft is still open.';
         }
         Object.assign(page,{value:text,version:cell.version,present:cell.state.present});
-        if(active?.note===page) show(page,false,cell);
+        if(active?.note===page) show(page,false,cell,scope);
         else ui.list();
         return 'Decision saved.';
       }

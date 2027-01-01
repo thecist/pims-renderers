@@ -1,4 +1,5 @@
-// Presentation adapters for the two reviewed releases. The host still
+import {formatMs} from './advanced.js';
+// Presentation adapters for reviewed releases. The host still
 // interprets and validates every operation and owns all reconciliation.
 export function formatTime(total) {
   const h = Math.floor(total / 3600), m = Math.floor(total / 60) % 60, s = total % 60;
@@ -83,6 +84,13 @@ export function changedTags(base, changes, settings) {
 
 const quoted = tags => tags.map(t=>'“'+t+'”').join(', ');
 export function describeEdit(editor, input, ordered = false) {
+  if(editor==='string') {
+    const position=input.at??input.start;
+    const range=position===undefined?'':' at '+position+(input.end!==undefined?'–'+input.end:'');
+    return input.kind+range+(input.text!==undefined?' “'+input.text+'”':'');
+  }
+  if(editor==='milliseconds') return typeof input==='string'?input:
+    (input.kind==='adjust'?'Adjust by ':'Set to ')+formatMs(input.milliseconds);
   if (editor==='duration') {
     const step = timeStep(input);
     if (step.action==='multiply') return 'Multiply by '+step.factor;
@@ -91,12 +99,15 @@ export function describeEdit(editor, input, ordered = false) {
   }
   const add = ordered ? 'Add ' : 'Add or keep ';
   if (typeof input==='string') return add+quoted([input.trim()]);
-  return [input.add.length && add+quoted(input.add),
-    input.remove.length && 'Remove '+quoted(input.remove)].filter(Boolean).join(' · ') || 'Leave tags unchanged';
+  const adding = input.add.length && add+quoted(input.add);
+  const removing = input.remove.length && 'Remove '+quoted(input.remove);
+  return (ordered ? [removing,adding] : [adding,removing]).filter(Boolean).join(' · ') || 'Leave tags unchanged';
 }
 
 export function valueLabel(editor, state) {
   if (!state.present) return 'Empty';
+  if(editor==='string')return state.value===''?'Empty string':state.value;
+  if(editor==='milliseconds')return formatMs(state.value.milliseconds);
   if (editor==='duration') return formatTime(state.value.seconds);
   return state.value.length ? quoted(state.value) : 'No tags';
 }

@@ -16,11 +16,16 @@ test('the table UI serves its own assets without a host or database', async t =>
   }
   for (const [path, mime] of [['/', 'text/html'], ['/app.js', 'text/javascript'],
     ['/editors.js', 'text/javascript'], ['/controls.js', 'text/javascript'], ['/values.js', 'text/javascript'],
-     ['/cells.js', 'text/javascript'], ['/cognito.js', 'text/javascript'], ['/style.css', 'text/css']]) {
+     ['/cells.js', 'text/javascript'], ['/cognito.js', 'text/javascript'], ['/style.css', 'text/css'],
+     ['/common/cognito.js','text/javascript'], ['/common/editors.js','text/javascript'],
+     ['/common/length.js','text/javascript'], ['/common/oauth.js','text/javascript']]) {
     const response = await fetch(origin + path);
     assert.equal(response.status, 200);
     assert(response.headers.get('content-type').startsWith(mime));
-    assert((await response.text()).length > 100);
+    const source=await response.text();
+    if(path==='/cognito.js' || path==='/editors.js'){
+      assert.equal(source.trim(),"export * from '../common"+path+"';");
+    } else assert(source.length > 100,path);
   }
   assert.doesNotMatch(await (await fetch(origin + '/')).text(), /demo-link|127\.0\.0\.1:4100/);
   for (const path of ['/serve.js', '/.env', '/.env.cognito', '/playground/build.mjs']) {
@@ -51,6 +56,7 @@ test('Cognito mode exposes only public settings and refuses unsafe destinations'
     host: env.PIMS_COGNITO_HOST,
     issuer: 'https://cognito-idp.us-west-2.amazonaws.com/us-west-2_Example',
     domain: 'https://example.auth.us-west-2.amazoncognito.com',
+    renewal: {idleSeconds:600, maxSeconds:3600},
     clientId: 'abc123'
   });
 });

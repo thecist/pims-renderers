@@ -1,3 +1,4 @@
+import { activeLength, showLength } from '../common/length.js';
 import { writer, $, el, button, titleOf, subtitle, appearance } from '../common/writer.js';
 import { icon } from '../common/icons.js';
 import { settingsForm } from '../common/field-settings.js';
@@ -166,6 +167,7 @@ function changed() {
   $('current').textContent = a ? titleOf(content) : 'Pages';
   document.title = $('current').textContent + ' · Pages';
   const count = content.match(/\S+/gu)?.length ?? 0;
+  showLength($('length'),activeLength(a));
   $('measure').textContent = a
     ? count.toLocaleString() +
       (count === 1 ? ' word' : ' words') +

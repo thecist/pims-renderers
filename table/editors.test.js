@@ -76,5 +76,6 @@ test('explicit operator pins support a separate build without trusting the host 
     {time:{seconds:90}});
   assert.throws(()=>editorPins([{...dev,editor:'other'}]));
   assert.throws(()=>editorPins([{...dev,digest:undefined}]));
-  assert.equal(editableReleases(supported.map(p=>({...p,apiVersion:'2.0.0'}))).length,2);
+  assert.deepEqual(editableReleases(supported.map(p=>({...p,apiVersion:'2.0.0'}))).map(p=>p.name),
+    ['duration','tag-set','string','tag-set','milliseconds']);
 });

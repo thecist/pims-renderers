@@ -1,4 +1,4 @@
-import { scopeFor } from './library.js';
+import { scopeFor, consoleScope } from './library.js';
 import { managedSession, nextRefreshToken, tokenRequest } from './oauth.js';
 import { randomBytes } from 'node:crypto';
 import { identityFor } from './cognito.js';
@@ -18,13 +18,17 @@ export function renewalSettings(env) {
 
 // Only this renderer process retains provider refresh tokens. Each login gets
 // both a tab-local selector and an HttpOnly cookie on its own path.
-export function renewalRoutes(config, {send = fetch, now = Date.now} = {}) {
+export function renewalRoutes(config, {send = fetch, now = Date.now, consoleLogin = false} = {}) {
   const sessions = new Map();
   const { idleSeconds, maxSeconds } = config.renewal;
   const path = '/auth/session';
   const random = () => randomBytes(24).toString('base64url');
   const managed = config.flow === 'managed';
   const scopes = new Set([scopeFor(true,true),scopeFor(true,false),scopeFor(false,false)]);
+  if(consoleLogin){
+    for(const flags of [{actions:true},{delivery:true},{actions:true,delivery:true}])
+      scopes.add(consoleScope(true,flags));
+  }
   const endpoint = config.tokenEndpoint ?? config.domain + '/oauth2/token';
   const revocation = config.flow ? config.revocationEndpoint : config.domain + '/oauth2/revoke';
   const grant = fields => send(endpoint, tokenRequest(config,fields));

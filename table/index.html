@@ -3,21 +3,26 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>PIMS · Tables</title>
+    <title>Console · PIMS</title>
     <link rel="stylesheet" href="/style.css" />
-    <script type="module" src="/app.js"></script>
+    <link rel="stylesheet" href="/console.css" />
+    <link rel="stylesheet" href="/common/settings.css" />
+    <script type="module" src="/common/boot.js"></script>
   </head>
   <body>
     <header>
       <span class="brand"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="18" rx="4"/><path d="M2 9h20M9 9v12M2 15h20"/></svg></span> PIMS</span>
+      <span class="mode">Console</span>
       <div class="connection">
+        <a href="/pages/" target="_blank" rel="noopener">Pages ↗</a>
+        <a href="/sticky/" target="_blank" rel="noopener">Sticky ↗</a>
         <span id="host-label">Local renderer</span
         ><button id="disconnect" class="quiet" hidden>Disconnect</button>
       </div>
     </header>
     <main>
       <section id="connect" hidden>
-        <h1>Connect to your workspace</h1>
+        <h1>Open Console</h1>
         <div id="managed" hidden>
           <p>Sign in to see your tables and anything shared with you.</p>
           <button type="button" id="sign-in">Sign in with Cognito</button>
@@ -52,6 +57,7 @@
             <code id="subject"></code>
           </details>
           <h2 id="workspace-name">Tables</h2>
+          <input type="search" aria-label="Filter tables" id="find-table" placeholder="Filter tables" />
           <nav id="tables" aria-label="Tables"></nav>
           <form id="create-table" class="stack">
             <label
@@ -62,8 +68,17 @@
                 placeholder="Table name" /></label
             ><button>Create table</button>
           </form>
+          <details id="tools">
+            <summary>Developer tools</summary>
+            <p><a id="reference" target="_blank" rel="noopener">Host API guide ↗</a></p>
+            <p><a id="openapi" target="_blank" rel="noopener">OpenAPI ↗</a></p>
+            <button class="secondary" id="refresh-tables">Reload tables</button>
+            <button class="secondary" id="export-workspace">Export with history</button>
+            <h3>Installed releases</h3><ul id="catalog"></ul>
+          </details>
         </aside>
         <section id="sheet">
+          <div id="run-actions" class="action-panel" hidden></div>
           <div id="empty">
             <h1>Tables</h1>
             <p id="empty-copy"></p>
@@ -100,6 +115,9 @@
               </div>
             </form>
             <div class="data"><table id="grid" aria-label="Table rows"></table></div>
+            <div id="table-tools" class="action-panel" hidden></div>
+            <details id="inspector"><summary>Inspect table</summary><pre id="inspect"></pre></details>
+            <p id="permission-note" hidden>Sharing changes need the independent approval service and a host with view permissions.</p>
             <details id="sharing">
               <summary>Sharing</summary>
                 <p>Review each change on your approval page. Keep this tab open to finish.</p>
@@ -141,6 +159,7 @@
                         <option value="write:view">Edit</option>
                       </select>
                     </label>
+                    <fieldset id="behavior-selection" hidden></fieldset>
                     <label>Rule ends (local time)
                     <input type="datetime-local" id="grant-end" aria-describedby="end-note" />
                       <small id="end-note">Leave blank to keep the rule until revoked.</small>
@@ -183,6 +202,7 @@
         </section>
       </div>
     </main>
+    <dialog id="field-config" aria-labelledby="config-title"></dialog>
     <dialog id="cell" closedby="any" hidden aria-label="Cell history and proposals"></dialog>
     <footer>
       <span id="status" role="status" aria-live="polite">Ready to connect.</span>

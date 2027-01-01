@@ -16,6 +16,17 @@ export async function detect(host, capabilities = {}) {
   capabilities.configure = !!paths['/v1/tables/{tableId}/fields/{fieldId}/settings']?.put;
   capabilities.review = !!paths['/v1/tables/{tableId}/review']?.get;
   capabilities.changes = !!paths['/v1/tables/{tableId}/changes']?.get;
+  const methods=paths['/v1/tables/{tableId}/delivery-methods'];
+  const subs=paths['/v1/tables/{tableId}/subscriptions'];
+  capabilities.delivery=!!(methods?.get && methods.post && subs?.get && subs.post &&
+    paths['/v1/tables/{tableId}/subscriptions/{subscriptionId}/cancel']?.post);
+  capabilities.actions = !!paths['/v1/registrations']?.get &&
+    !!paths['/v1/registrations/{registrationId}/run']?.post;
+  const register = paths['/v1/tables/{tableId}/registrations']?.post;
+  const targets = register?.requestBody?.content?.['application/json']?.schema?.oneOf;
+  capabilities.actionApproval = capabilities.actions && Array.isArray(targets) && targets.length>0 &&
+    targets.every(target=>target?.properties?.approval?.properties?.automatic?.type==='array');
+  capabilities.signals = !!paths['/v1/tables/{tableId}/rows/{rowId}/cells/{fieldId}/signals']?.post;
   return !!paths['/v1/views'];
 }
 export function client(expire) {

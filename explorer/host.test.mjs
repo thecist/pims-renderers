@@ -1,0 +1,81 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import {resolve} from 'node:path';
+import {pathToFileURL} from 'node:url';
+import {reader,feed} from './core.mjs';
+const root=process.env.PIMS_TEST_HOST;
+
+test('SYNC-01, REVIEW-02, AUTH-03, ACCESS-07/08, HISTORY-01: scoped GETs on a signed String, approval, retry, denial, revocation',
+  {skip:!root||!process.env.PIMS_TEST_DATABASE_URL||!process.env.PIMS_TEST_STRING_TYPES||!process.env.PIMS_TEST_STRING_FINGERPRINT},async t=>{
+    const load=p=>import(pathToFileURL(resolve(root,p)));
+    const {loadTypes}=await load('host/types/registry.js');
+    const support=await load('test/support.js');
+    const {request,session,isolatedStore}=support;
+    const types=await loadTypes(process.env.PIMS_TEST_STRING_TYPES,process.env.PIMS_TEST_STRING_FINGERPRINT);
+    const start=await isolatedStore(t);
+    const {app}=await start(randomUUID(),'owner',types);
+    const modern=!!(await app.inject({url:'/openapi.json'})).json().paths['/v1/views'];
+    const read=modern?'read:view':'tables:read';
+    const writer=await session(app,'owner');
+    const me=await session(app,'owner',read);
+    const them=await session(app,'viewer',read);
+    const browser=token=>reader('http://pims.invalid',()=>token,async(url,opts)=>{
+      const u=new URL(url);
+      const r=await app.inject({method:opts.method,url:u.pathname+u.search,headers:opts.headers});
+      return new Response(r.body,{status:r.statusCode});
+    });
+    const own=browser(me), view=browser(them);
+    const {id,version,digest,manifestDigest}=types.receipt.packages.find(p=>p.name==='string');
+    const pin={id,version,digest,manifestDigest};
+    const table=await request(app,'POST','/v1/tables',writer,{name:'Notes'},201);
+    const base='/v1/tables/'+table.id;
+    const field=await request(app,'POST',base+'/fields',writer,{name:'Body',
+      binding:{pin,settings:{},required:false,approval:'manual'}},201);
+    const row=await request(app,'POST',base+'/rows',writer,{values:{[field.id]:'Draft'}},201);
+    const cell=base+'/rows/'+row.id+'/cells/'+field.id;
+    const grant=modern?await support.grantRead(app,base,writer,'viewer'):
+      await request(app,'PUT',base+'/grants',writer,{subject:'viewer'});
+    const a=feed(table.id), b=feed(table.id);
+    const poll=async(f,get)=>f.take(await get(f.path));
+    await poll(a,own);await poll(b,view);
+    assert.ok(b.events.some(e=>e.kind==='row'));
+    assert.ok((await view('/v1/tables')).tables.some(x=>x.id===table.id));
+    assert.ok((await view('/v1/types')).packages.some(x=>x.id===id));
+    assert.equal((await view(base)).fields[0].name,'Body');
+    assert.equal((await view(base+'/rows')).rows[0].id,row.id);
+    const startCursor=b.after;
+    const proposal={proposalId:randomUUID(),revision:1,baseVersion:1,inputs:[{kind:'append',text:' 2'}]};
+    const before=await own(cell);
+    await request(app,'POST',cell+'/proposals',me,proposal,403);
+    assert.deepEqual(await own(cell),before);
+    assert.equal(await poll(a,own),0);
+    await request(app,'POST',cell+'/proposals',writer,proposal);
+    assert.equal(await poll(a,own),1);
+    assert.equal(a.events.at(-1).kind,'submitted');
+    assert.equal(await poll(b,view),0);
+    assert.equal(b.after,startCursor);
+    assert.equal((await view(cell)).version,1);
+    const pending=await own(cell);
+    const decision={proposalId:proposal.proposalId,revision:1,action:'choose',
+      choiceId:pending.proposals[0].preview.selectedId,headVersion:1};
+    await request(app,'POST',cell+'/decisions',writer,decision);
+    assert.equal(await poll(b,view),1);
+    assert.deepEqual(b.events.slice(-1).map(e=>[e.kind,e.version]),[['cell',2]]);
+    assert.equal((await view(cell+'/versions/2')).state.value,'Draft 2');
+    assert.equal((await view(cell+'/versions/1')).state.value,'Draft');
+    assert.equal((await view(cell)).state.value,'Draft 2');
+    assert.equal(await poll(a,own),2);
+    t.diagnostic(read+' owner events '+a.events.slice(-3).map(x=>x.kind).join(' → ')+' / reader cell v2 only');
+    await request(app,'POST',cell+'/proposals',writer,proposal);
+    assert.equal(await poll(a,own),0);
+    assert.equal(await poll(b,view),0);
+    if(modern) await support.revokeRead(app,base,writer,grant.id);
+    else await request(app,'DELETE',base+'/grants/'+grant.id,writer,undefined,204);
+    const last=b.after;
+    await assert.rejects(poll(b,view),e=>e.status===404 || e.status===403);
+    assert.equal(b.after,last);
+    assert.equal((await own(cell)).version,2);
+    await request(app,'DELETE','/v1/session',me,undefined,204);
+    await assert.rejects(poll(a,own),e=>e.status===401);
+});
