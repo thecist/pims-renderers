@@ -1,7 +1,7 @@
 // Public browser client for a managed OAuth service. It has no Node or
 // renderer-server dependencies. The application decides when to renew.
 import { signInUrl, finishSignIn } from '../table/cognito.js';
-import { discoverLogin, managedSession, nextRefreshToken, tokenRequest } from './oauth.js';
+import { discoverLogin, managedSession, nextRefreshToken, tokenRequest, sessionResource } from './oauth.js';
 
 export async function managedLogin({scope,redirect,...settings},storage=sessionStorage,send=fetch) {
   if (typeof scope !== 'string' || !scope.trim() || typeof redirect !== 'string')
@@ -34,9 +34,10 @@ export async function managedLogin({scope,redirect,...settings},storage=sessionS
   async function accept(response, allowed, started) {
     const grant = managedSession(response,allowed);
     const expiresAt = Math.floor(started/1000)*1000 + grant.expires_in*1000;
-    const check = await send(config.host+'/v1/tables',{...options(),
+    const resource=sessionResource(grant.scope);
+    const check = await send(config.host+'/v1/'+resource,{...options(),
       headers:{Authorization:'Bearer '+grant.access_token}});
-    if (!check.ok || !Array.isArray((await check.json()).tables) || Date.now() >= expiresAt)
+    if (!check.ok || !Array.isArray((await check.json())[resource]) || Date.now() >= expiresAt)
       throw Error('The resource did not accept this session.');
     return Object.freeze({...grant,expiresAt});
   }

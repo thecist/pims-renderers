@@ -37,6 +37,8 @@ function sameJSON(a,b) {
     keys.every(k => Object.hasOwn(b,k) && sameJSON(a[k],b[k]));
 }
 
+export const hasPendingWork=local=>Boolean(local.draft?.dirty || local.queued || local.operation);
+
 export function cellPanel(root, { api, action, node, status, openTable, supported, refreshAfterWrite, suggestions,
   shared = () => undefined, orderedTags = () => false, graphemes = () => false }) {
   const drafts = new Map();
@@ -53,7 +55,7 @@ export function cellPanel(root, { api, action, node, status, openTable, supporte
       const value = draft.state.present ? changedTags(draft.state.value,draft.model.changes) : draft.model.tags;
       anchor.replaceChildren(displayValue(editor,{present:true,value}));
     }
-    if (draft?.dirty || local.queued || local.operation) {
+    if (hasPendingWork(local)) {
       anchor.append(node('span',local.queued?'Queued':'Draft','draft-mark'));
     }
   }
@@ -96,8 +98,8 @@ export function cellPanel(root, { api, action, node, status, openTable, supporte
     const canEdit = table.access === 'owner' || table.access === 'write';
     // Local actions swap the editor synchronously. Never leave a detached
     // draft accepting keystrokes while waiting for a network response.
-    if (anchor && canEdit && !shared(field)) repaint = () => {
-      anchor.replaceChildren(displayValue(supported(field),state));
+    if (anchor && canEdit) repaint = () => {
+      if (!shared(field)) anchor.replaceChildren(displayValue(supported(field),state));
       decorate(anchor,table.id,rowId,field);
     };
     const redraw = sendNow => show(table,rowId,field,cell,undefined,sendNow);
@@ -433,5 +435,5 @@ export function cellPanel(root, { api, action, node, status, openTable, supporte
     focus?.focus({preventScroll:true});
     if (submitNow && local.queued === submitNow) await submit?.();
   }
-  return { show, reset, close, decorate };
+  return { show, reset, close, decorate, hasDraft:()=>Array.from(drafts.values()).some(hasPendingWork) };
 }

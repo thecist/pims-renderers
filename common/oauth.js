@@ -89,6 +89,14 @@ export function nextRefreshToken(response, previous) {
   return value;
 }
 
+// Probe only a resource included in the returned grant. An action runner
+// can discover registrations without gaining access to the table catalog.
+export function sessionResource(scope) {
+  const scopes=new Set(scope.split(' '));
+  return scopes.has('run:action') && !scopes.has('read:view') && !scopes.has('tables:read')
+    ? 'registrations' : 'tables';
+}
+
 export function managedSession(response, allowed) {
   const {access_token, token_type, expires_in, scope = allowed} = response;
   if (typeof access_token !== 'string' || !/^[a-zA-Z0-9._~+\/-]+=*$/.test(access_token) ||

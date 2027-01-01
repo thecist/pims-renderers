@@ -35,7 +35,8 @@ if (!app.requestSingleInstanceLock()) {
           ? { ...parseEnv(readFileSync(path, 'utf8')), PIMS_USE_REGISTERED_LOGOUT: '4174' }
           : process.env
       );
-      server = createServer(config);
+      server = createServer(config, JSON.parse(process.env.PIMS_RENDERER_EDITORS || '[]'),
+        JSON.parse(process.env.PIMS_RENDERER_OPERATIONS || '[]'));
       await new Promise((resolve, reject) =>
         server.once('error', reject).listen(check ? 0 : 4197, '127.0.0.1', resolve)
       );

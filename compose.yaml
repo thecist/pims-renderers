@@ -4,6 +4,7 @@ services:
     build: .
     environment:
       - PIMS_RENDERER_EDITORS
+      - PIMS_RENDERER_OPERATIONS
       - PIMS_AUTH_HOST
       - PIMS_AUTH_CLIENT_ID
       - PIMS_AUTH_SERVER

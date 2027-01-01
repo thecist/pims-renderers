@@ -61,7 +61,7 @@ The bundled renderers use a server memory store, an HttpOnly cookie and an encry
 
 ## Browser-only example
 
-Serve `common/managed.js`, `common/oauth.js` and `table/cognito.js` as ES modules with the same relative paths. Use a secure context, a fixed registered callback and endpoints that allow the renderer origin via CORS. No Node runtime or build step is required. Only the PKCE transaction uses tab storage. The active credentials stay in memory.
+Serve `common/managed.js`, `common/oauth.js`, `common/cognito.js` and `table/cognito.js` as ES modules with the same relative paths. Use a secure context, a fixed registered callback and endpoints that allow the renderer origin via CORS. No Node runtime or build step is required. Only the PKCE transaction uses tab storage. The active credentials stay in memory.
 
 ```js
 import { managedLogin } from './common/managed.js';

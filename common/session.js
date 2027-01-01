@@ -1,4 +1,4 @@
-import { managedSession } from './oauth.js';
+import { managedSession, sessionResource } from './oauth.js';
 import { identityFor, rendererAuth } from './cognito.js';
 
 // Each renderer resumes only its own scoped PIMS session in this tab. Never
@@ -72,15 +72,26 @@ async function fromService(config, response, scope, started, renewal, previous) 
   if (expiresAt <= Date.now()) throw Error('The returned session has expired.');
   // PIMS bearers are opaque. Check a candidate against only the configured
   // host, without replacing the editor's current bearer or replaying a write.
-  const check = await fetch(config.host + '/v1/tables', {
+  const resource=sessionResource(grantedScope);
+  const check = await fetch(config.host + '/v1/'+resource, {
     headers:{Authorization:'Bearer ' + bearer}, credentials:'omit', redirect:'error',
     cache:'no-store', signal:AbortSignal.timeout(10000)
   });
-  if (!check.ok || !Array.isArray((await check.json()).tables) || expiresAt <= Date.now())
+  if (!check.ok || !Array.isArray((await check.json())[resource]) || expiresAt <= Date.now())
     throw Error('The PIMS host did not accept this session.');
   // This random preference key identifies one login, never an account.
   return {bearer, expiresAt, grantedScope, renewal, username:'PIMS session',
     managedKey:previous?.managedKey ?? crypto.randomUUID()};
+}
+
+// Rotating a bearer preserves the login. Forget pending downloads at logout
+// or expiry, even when the same account immediately connects again.
+export function loginGuard() {
+  let epoch=0;
+  return {
+    capture(){const saved=epoch;return ()=>saved===epoch;},
+    end(){++epoch;}
+  };
 }
 
 export async function exchange(api, user, scope, config) {

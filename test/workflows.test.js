@@ -6,6 +6,41 @@ import {record} from '../table/records.js';
 import {createServer} from '../table/server.js';
 import {detect} from '../common/client.js';
 import {deliveryPanel} from '../table/delivery.js';
+import {ownerTools} from '../table/actions.js';
+import {cellPanel,hasPendingWork} from '../table/cells.js';
+import {loginGuard} from '../common/session.js';
+
+test('AUTH-12 restricted owner can open a table without workspace discovery',async()=>{
+  const calls=[];
+  const api=async path=>{
+    calls.push(path);
+    if(path==='/v1/tables/a/grants')return {grants:[{id:'direct'}]};
+    throw Object.assign(Error('no workspace'),{status:403});
+  };
+  const features={canManage:true,canConfigure:true,workspace:false};
+  const result=await ownerTools(api,'/v1/tables/a',features);
+  assert.deepEqual(calls,['/v1/tables/a/grants']);
+  assert.deepEqual(result,{grants:[{id:'direct'}],groups:[],inherited:[]});
+  assert.deepEqual(await ownerTools(api,'/v1/tables/a',{}),{grants:[],groups:[],inherited:[]});
+  assert.equal(calls.length,1);
+});
+
+test('REVIEW-03 AUTH-11 draft detection is independent of painted tables',()=>{
+  const panel=cellPanel({replaceChildren(){}},{});
+  assert.equal(panel.hasDraft(),false);
+  for(const draft of [{draft:{dirty:true}},{queued:{}},{operation:{input:'letter'}}])
+    assert.equal(hasPendingWork(draft),true);
+  assert.equal(hasPendingWork({draft:{dirty:false}}),false);
+});
+
+test('AUTH-02 AUTH-11 downloads survive a bearer change only within the same login',()=>{
+  const valid=loginGuard();
+  const old=valid.capture();
+  assert.equal(old(),true);
+  valid.end();
+  assert.equal(old(),false);
+  assert.equal(valid.capture()(),true);
+});
 
 class Element{
   children=[];value='';textContent='';hidden=false;
