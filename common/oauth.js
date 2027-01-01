@@ -93,8 +93,8 @@ export function nextRefreshToken(response, previous) {
 // can discover registrations without gaining access to the table catalog.
 export function sessionResource(scope) {
   const scopes=new Set(scope.split(' '));
-  return scopes.has('run:action') && !scopes.has('read:view') && !scopes.has('tables:read')
-    ? 'registrations' : 'tables';
+  const canRead=['read:view','write:view','tables:read','tables:write'].some(s=>scopes.has(s));
+  return scopes.has('run:action') && !canRead ? 'registrations' : 'tables';
 }
 
 export function managedSession(response, allowed) {
