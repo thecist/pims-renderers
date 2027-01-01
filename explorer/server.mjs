@@ -5,7 +5,9 @@ import {publicLogin} from '../table/server.js';
 const assets=new Map([
   ['/', ['index.html','text/html']], ['/style.css',['style.css','text/css']],
   ['/app.mjs',['app.mjs']], ['/session.mjs',['session.mjs']], ['/core.mjs',['core.mjs']],
-  ['/cognito.js',['../table/cognito.js']]
+  ['/cognito.js',['../table/cognito.js']],
+  ['/common/cognito.js',['../common/cognito.js']],
+  ['/common/oauth.js',['../common/oauth.js']]
 ]);
 export function createExplorer(env) {
   const config=publicLogin(env);

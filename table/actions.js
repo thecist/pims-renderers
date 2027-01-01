@@ -2,6 +2,25 @@ import {node} from './controls.js';
 import {fieldSources,prepareRun} from './records.js';
 import {inputControl,layout} from './forms.js';
 
+// An owner can be restricted to one resource. The table discovery response
+// indicates whether the current bearer can also access the whole workspace.
+export async function ownerTools(api,base,features){
+  const result={grants:[],inherited:[],groups:[]};
+  if(features.canManage){
+    result.grants=(await api(base+'/grants')).grants;
+    if(features.workspace){
+      const [rules,directory]=await Promise.all([api('/v1/workspace/grants'),api('/v1/groups')]);
+      result.inherited=rules.grants;
+      result.groups=directory.groups;
+    }
+  }
+  if(features.workspace && features.canConfigure){
+    const [{packages},{registrations}]=await Promise.all([api('/v1/actions'),api(base+'/registrations')]);
+    result.actions={packages,registrations,actionApproval:features.actionApproval};
+  }
+  return result;
+}
+
 function select(pairs){
   const el=node('select');
   for(const [id,label] of pairs)el.add(new Option(label,id));

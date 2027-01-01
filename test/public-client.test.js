@@ -4,7 +4,7 @@ import { managedLogin } from '../common/managed.js';
 
 const host='https://store.example', server='https://accounts.example';
 const settings={host,server,clientId:'web',scope:'read:view',redirect:'https://app.example/'};
-async function begin(initial={refresh_token:'first'}) {
+async function begin(initial={refresh_token:'first'},scope=settings.scope) {
   const pending=new Map(), calls=[];
   const control={};
   const storage={setItem:(k,v)=>pending.set(k,v),getItem:k=>pending.get(k),removeItem:k=>pending.delete(k)};
@@ -15,7 +15,14 @@ async function begin(initial={refresh_token:'first'}) {
     if(url===server+'/.well-known/oauth-authorization-server')
       return Response.json({issuer:server,authorization_endpoint:server+'/start',
         token_endpoint:server+'/token',revocation_endpoint:server+'/end',response_types_supported:['code']});
-    if(url===host+'/v1/tables') return Response.json({tables:[]});
+    if(url===host+'/v1/tables') {
+      assert.notEqual(initial.scope,'run:action','a run-only bearer cannot read tables');
+      return Response.json({tables:[]});
+    }
+    if(url===host+'/v1/registrations'){
+      control.checkedRun=true;
+      return Response.json({registrations:[]});
+    }
     if(url===host+'/v1/session'){
       calls.push(options.headers.Authorization);
       return new Response(null,{status:204});
@@ -30,14 +37,20 @@ async function begin(initial={refresh_token:'first'}) {
     return Response.json({access_token:'session-'+(++count),token_type:'Bearer',expires_in:300,
       ...(form.code?initial:control.next)});
   };
-  const client=await managedLogin(settings,storage,send);
+  const client=await managedLogin({...settings,scope},storage,send);
   const url=await client.authorize();
-  assert.equal(url.searchParams.get('scope'),settings.scope);
+  assert.equal(url.searchParams.get('scope'),scope);
   assert.equal(url.searchParams.get('resource'),host);
   const active=await client.finish(new URLSearchParams({state:url.searchParams.get('state'),code:'one'}));
   assert.equal(pending.size,0);
   return {active,control,calls};
 }
+
+test('AUTH-12 ACTION-05 a narrowed action-only grant verifies without reading a table',async()=>{
+  const {active,control}=await begin({scope:'run:action'},'read:view run:action');
+  assert.equal(control.checkedRun,true);
+  assert.equal(active.current.scope,'run:action');
+});
 
 test('AUTH-12 a public renderer holds only its managed refresh credential in memory',async()=>{
   const {active,control,calls}=await begin();

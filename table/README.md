@@ -2,6 +2,8 @@
 
 The renderer is a local web app. Start it on the device where you want to use it, then choose a compatible PIMS host in the browser. All commands below run from the repository root.
 
+Run `npm ci` and `npm run build` before starting a fresh checkout with either Docker Compose or Node.js. Rebuild after changing the shared layout.
+
 ## With Docker Compose
 
 Start Docker, then run the following command.

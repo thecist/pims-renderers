@@ -21,7 +21,18 @@ test('AUTH-01/02 PORT-01 require operator configuration, allow only explicit pub
     assert.match(r.headers.get('content-security-policy'),/frame-ancestors 'none'/);
     assert.doesNotMatch(await r.text(),/never send|code=test/);
   }
-  for(const asset of ['/.env.cognito','/server.mjs','/core.test.mjs','//auth.json','/v1/token','/.git/config']){
+  const seen=new Set();
+  async function checkImports(url) {
+    if(seen.has(url)) return;
+    seen.add(url);
+    const response=await fetch(url);
+    assert.equal(response.status,200,url);
+    for(const [,specifier] of (await response.text()).matchAll(/\b(?:import|from)\s*['"]([^'"]+)['"]/g)){
+      await checkImports(new URL(specifier,url).href);
+    }
+  }
+  await checkImports(base+'/app.mjs');
+  for(const asset of ['/.env.cognito','/server.mjs','/common/session.js','/core.test.mjs','//auth.json','/v1/token','/.git/config']){
     assert.equal((await fetch(base+asset)).status,404,asset);
   }
   assert.equal((await fetch(base+'/',{method:'POST'})).status,404);

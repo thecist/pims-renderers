@@ -6,15 +6,18 @@ import { cellPanel } from './cells.js';
 import { displayValue, fieldSettings, node, typeName, valueControl } from './controls.js';
 import { finishSignIn, signInUrl, signOutUrl } from './cognito.js';
 import {detect,exitAddress} from '../common/client.js';
-import { exchange, forgetSession, hasSession, restoreSession, revokeRenewal, trackSession } from '../common/session.js';
+import { exchange, forgetSession, hasSession, restoreSession, revokeRenewal, trackSession, loginGuard } from '../common/session.js';
+import {sessionResource} from '../common/oauth.js';
 import {consoleScope} from '../common/library.js';
 import {currentField,settingsForm,settingsPath,reviewPath,reviewLabel} from '../common/field-settings.js';
 import {record} from './records.js';
 import {readOnlyForm} from './forms.js';
-import {runPanel,ownerPanel,workflowOptions} from './actions.js';
+import {runPanel,ownerPanel,workflowOptions,ownerTools} from './actions.js';
 import {deliveryPanel} from './delivery.js';
 import {positions} from './positions.js';
 const features = {};
+const downloads=loginGuard();
+const emptyCatalog=()=>({workspace:null,tables:[]});
 let closePositions=()=>{};
 function clearTools(){
   closePositions();
@@ -70,7 +73,9 @@ $('find-table').oninput=()=>{
 };
 action($('refresh-tables'),'click',()=>refresh());
 action($('export-workspace'),'click',async()=>{
+  const current=downloads.capture();
   const data=await api('/v1/workspace/export');
+  if(!current())return;
   const url=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));
   const a=node('a');a.href=url;a.download='pims-workspace.json';a.click();
   setTimeout(()=>URL.revokeObjectURL(url),15000);
@@ -87,6 +92,7 @@ function status(message, error = false) {
   }
 }
 function disconnect() {
+  downloads.end();
   forgetSession();
   $('field-config').close();
   $('field-config').replaceChildren();
@@ -166,7 +172,7 @@ async function request(path, method = 'GET', body, signal) {
   }
   if (!response.ok) {
     if (response.status === 401 && requestToken && requestToken === token) {
-      if ($('cell').open || document.querySelector('.draft-mark')) {
+      if ($('cell').open || panel.hasDraft()) {
         stop?.();
         forgetSession();
         sessionExpired();
@@ -219,6 +225,7 @@ action($('login'), 'submit', async () => {
 });
 
 function sessionExpired() {
+  downloads.end();
   token = '';
   closePositions();
   stopSharing();
@@ -243,11 +250,15 @@ async function connect(origin, user) {
   if (!session) return;
   $('jwt').value = '';
   const { username, subject } = session;
+  downloads.end();
   token = session.bearer;
   let initialTables;
   if (!user) {
     try {
-      initialTables = await api('/v1/tables');
+      if(sessionResource(session.grantedScope??scope)==='registrations'){
+        await api('/v1/registrations');
+        initialTables=emptyCatalog();
+      }else initialTables = await api('/v1/tables');
     } catch (error) {
       if (error.status === 401) void revokeRenewal(session.renewal);
       token = '';
@@ -259,7 +270,8 @@ async function connect(origin, user) {
     token = current.bearer;
     // The managed service can return a narrower grant, including on renewal.
     const allowed = new Set((current.grantedScope ?? scope).split(' '));
-    features.canManage = !modern || allowed.has('manage:grants');
+    features.canRead=sessionResource(current.grantedScope??scope)==='tables';
+    features.canManage = modern && allowed.has('manage:grants');
     features.canRun = features.actions && allowed.has('run:action');
     features.canConfigure = features.actions && allowed.has('configure:action');
     features.canSubscribe = features.delivery && allowed.has('subscribe:view');
@@ -287,12 +299,12 @@ async function connect(origin, user) {
   $('host-label').textContent = host;
   $('connect').hidden = true;
   $('workspace').hidden = $('disconnect').hidden = false;
-  const loginToken = token;
-  const catalog = await api('/v1/types').catch(error => {
+  const currentLogin = downloads.capture();
+  const catalog = !features.canRead ? null : await api('/v1/types').catch(error => {
     if (error.status === 404) return null;
     throw error;
   });
-  if (loginToken !== token) return;
+  if (!currentLogin()) return;
   releases = editableReleases(catalog?.packages ?? [], operatorPins, operations);
   $('reference').href=host+'/docs';$('openapi').href=host+'/openapi.json';
   $('catalog').replaceChildren(...(catalog?.packages??[]).map(p => {
@@ -305,7 +317,7 @@ async function connect(origin, user) {
       button.type = 'button';
       action(button,'click',async () => {
         const bundle = await downloadStandards(p,api);
-        if (loginToken !== token) return;
+        if (!currentLogin()) return;
         const url = URL.createObjectURL(new Blob([JSON.stringify(bundle,null,2)+'\n'],{type:'application/json'}));
         const a = node('a');
         a.href = url;
@@ -384,10 +396,11 @@ async function refresh(preferred = active?.id ?? localStorage.getItem('pims.tabl
   const turn = ++generation;
   clearTools();
   runPanel($('run-actions'),[],{api,action});
-  const [data,runnable] = await Promise.all([initialTables ?? api('/v1/tables'),
+  const [data,runnable] = await Promise.all([initialTables ?? (features.canRead?api('/v1/tables'):emptyCatalog()),
     features.canRun ? api('/v1/registrations') : {registrations:[]}]);
   if (turn !== generation) return;
   runPanel($('run-actions'),runnable.registrations,{action,api});
+  features.workspace=Boolean(data.workspace);
   $('workspace-name').textContent = data.workspace?.name ?? 'Shared with me';
   $('create-table').hidden = !data.workspace;
   $('export-workspace').hidden = !data.workspace;
@@ -449,23 +462,16 @@ async function openTable(id) {
         features.canSubscribe?api(base+'/subscriptions'):{subscriptions:[]}]);
       table.delivery={methods,subscriptions,canSubscribe:features.canSubscribe,canRegister:features.canRegister};
     }
-    if(features.canConfigure && table.access==='owner'){
-      const [{packages},{registrations}]=await Promise.all([api('/v1/actions'),api(base+'/registrations')]);
-      table.actions={packages,registrations,actionApproval:features.actionApproval};
-    }
     if (features.review && table.access==='owner') {
       const result = await api(reviewPath(table)).catch(e=>{
         if (e.status!==403 && e.status!==404) throw e;
       });
       if(result) table.review = new Map(result.cells.map(item=>[item.rowId+'/'+item.fieldId,item]));
     }
-    if (modern && features.canManage && table.access === 'owner') {
-      const [direct, workspace, directory] = await Promise.all([
-        api(base + '/grants'), api('/v1/workspace/grants'), api('/v1/groups')
-      ]);
-      grants = direct.grants;
-      inherited = workspace.grants;
-      groups = directory.groups;
+    if (modern && table.access === 'owner') {
+      const tools=await ownerTools(api,base,features);
+      ({grants,inherited,groups}=tools);
+      if(tools.actions)table.actions=tools.actions;
     }
   } catch (error) {
     if (turn === generation) $('empty-copy').textContent = 'This table could not be opened.';
@@ -484,6 +490,7 @@ async function openTable(id) {
   $('approval').value = 'automatic';
   $('new-field').hidden = table.access !== 'owner';
   $('sharing').hidden = table.access !== 'owner'||!modern||!features.canManage;
+  $('group-form').hidden = !features.workspace;
   $('permission-note').hidden = table.access!=='owner'||modern;
   $('inspect').textContent=JSON.stringify({id,views:table.views,fields:table.fields.map(f=>
     editorFor(f,releases) && !releaseFor(f,releases)?.shared ? {id:f.id,name:f.name,binding:f.typeRef}:{id:f.id,name:f.name,supported:false})},null,2);
