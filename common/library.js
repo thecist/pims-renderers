@@ -4,6 +4,9 @@ import { validate, replay, publicInputs } from './text.js';
 export const writable = (access) => access === 'owner' || access === 'write';
 export const scopeFor = (modern, manage) =>
   modern ? 'read:view write:view' + (manage ? ' manage:grants' : '') : 'tables:read tables:write';
+export const consoleScope = (modern,features) => scopeFor(modern,true) +
+  (modern && features.actions?' run:action configure:action':'') +
+  (modern && features.delivery?' subscribe:view configure:delivery':'');
 export const baseFor = (id) => '/v1/tables/' + encodeURIComponent(id);
 export const scan = (table, releases) =>
   table.fields.filter(

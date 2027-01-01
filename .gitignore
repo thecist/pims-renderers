@@ -15,3 +15,7 @@ coverage/
 /pages/windows/dist/
 /pages/windows/app/
 *.env
+
+/PIMS-Field-Lab.html
+/sticky/bundle.js
+/table/layout.bundle.js

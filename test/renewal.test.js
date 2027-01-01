@@ -96,10 +96,10 @@ test('AUTH-11 logout wins against rotation already in flight', async t => {
   const pending = f.post('renew');
   while(f.calls.length < 2) await new Promise(resolve => setTimeout(resolve,5));
   assert.equal((await f.post('renew')).status,409);
-  const end = f.post('end');
-  await new Promise(resolve => setTimeout(resolve,30));
+  // Wait for actual revocation before allowing the blocked provider to reply.
+  const end = await f.post('end');
   resolve();
-  assert.equal((await end).status,204);
+  assert.equal(end.status,204);
   assert.equal((await pending).status,403);
   assert.ok(f.calls.some(c => c.token==='secret-two'));
   assert.equal((await f.post('renew')).status,403);

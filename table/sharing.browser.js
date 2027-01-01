@@ -74,7 +74,10 @@ test('AUTH-04/05/07 only an approved exact request is applied, including revocat
   state='approved';
   const revoke = page.getByRole('button',{name:'Revoke ada'});
   await revoke.waitFor();
-  await revoke.click();
+  // Return from the approval window and scroll clear of the sticky session footer.
+  await page.bringToFront();
+  await revoke.evaluate(button => button.scrollIntoView({block:'center'}));
+  await revoke.click({timeout:15000});
   await page.locator('#approval-link').waitFor();
   assert.deepEqual(pending.at(-1),{action:'revoke',grantIds:['G0'],useBefore:null});
   assert.equal(mutations.length,1);

@@ -612,3 +612,15 @@ dialog.dropdown::backdrop {
     padding: 6px 9px;
   }
 }
+
+#length {
+  color:var(--accent);
+  font-variant-numeric:tabular-nums;
+  font-weight:600;
+  overflow-wrap:anywhere;
+}
+#length[data-outside="true"] { color:var(--danger) }
+@media (max-width:700px) {
+  #length:not([hidden]) ~ #measure { display:none }
+  footer { flex-wrap:wrap; gap:6px }
+}

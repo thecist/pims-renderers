@@ -630,3 +630,14 @@ footer {
     overflow-wrap: anywhere;
   }
 }
+
+.length-hint {
+  display:block;
+  color:#50685f;
+  font-size:.83rem;
+  font-variant-numeric:tabular-nums;
+  margin:4px 0 8px;
+  overflow-wrap:anywhere;
+}
+.length-hint[hidden] {display:none}
+.length-hint[data-outside="true"] {color:#983c21;font-weight:600}

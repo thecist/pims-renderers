@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>API Explorer · PIMS</title>
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/app.mjs"></script>
+</head>
+<body>
+<header>
+  <div class="brand"><svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#09735F"/><path d="m7 11 9-5 9 5-9 5-9-5Zm0 5 9 5 9-5M7 21l9 5 9-5" stroke="white" stroke-width="2" stroke-linejoin="round"/></svg>PIMS <span>API Explorer</span></div>
+  <div class="identity"><span id="identity">Read-only access</span><button id="account" class="primary" disabled>Sign in with Cognito</button></div>
+</header>
+<div class="shell">
+  <aside>
+    <div class="label">Explorer</div>
+    <nav aria-label="Explorer">
+      <button data-page="requests" aria-current="page"><svg viewBox="0 0 24 24"><path d="m7 6-5 6 5 6m10-12 5 6-5 6M14 4l-4 16"/></svg>Requests</button>
+      <button data-page="events"><svg viewBox="0 0 24 24"><path d="M2 12h5l3-9 4 18 3-9h5"/></svg>Events</button>
+      <button data-page="signals"><svg viewBox="0 0 24 24"><path d="M8 6a8 8 0 0 0 0 12m8 0a8 8 0 0 0 0-12M5 3a12 12 0 0 0 0 18m14 0a12 12 0 0 0 0-18"/><circle cx="12" cy="12" r="2"/></svg>Signals</button>
+    </nav>
+    <div class="links">
+      <div class="label">Open renderer</div>
+      <a target="_blank" rel="noreferrer" href="http://127.0.0.1:4196/pages/">Pages</a>
+      <a target="_blank" rel="noreferrer" href="http://127.0.0.1:4196/">Console</a>
+      <a target="_blank" rel="noreferrer" href="http://127.0.0.1:4196/sticky/">Sticky</a>
+      <div class="label">Reference</div>
+      <a target="_blank" rel="noreferrer" href="http://127.0.0.1:8081/docs">API guide</a>
+      <a target="_blank" rel="noreferrer" href="http://127.0.0.1:8081/openapi.json">OpenAPI JSON</a>
+    </div>
+  </aside>
+  <main>
+    <div class="host"><i id="dot"></i><span id="health">Checking host</span><code>127.0.0.1:8081</code></div>
+    <p id="notice" role="status" hidden></p>
+    <section id="requests">
+      <h1>Requests</h1>
+      <p id="intro">Check the host or read its public contract. Sign in to explore your tables and their history.</p>
+      <div class="actions" id="routes">
+        <button data-path="/healthz">Health</button><button data-path="/openapi.json">OpenAPI</button>
+        <button data-path="/v1/tables" disabled>Tables</button><button data-path="/v1/types" disabled>Types</button>
+      </div>
+      <div id="resource" hidden>
+        <div class="actions">
+          <label>Table<select id="table"></select></label>
+          <button id="schema">Definition</button><button id="rows">Rows</button>
+          <button id="changes">Changes</button><button id="track">Watch events</button>
+        </div>
+        <div class="actions" id="cellInputs" hidden>
+          <label>Row<select id="row"></select></label><label>Field<select id="field"></select></label>
+          <button id="history">Cell history</button>
+        </div>
+      </div>
+      <form id="request">
+        <strong>GET</strong><input aria-label="Request path" id="path" value="/healthz" autocapitalize="none" autocomplete="off" spellcheck="false">
+        <button class="primary" id="send" disabled>Send</button>
+      </form>
+      <div class="output">
+        <div class="result"><strong>Response</strong><span id="status" role="status">Ready</span><button id="copy">Copy URL</button></div>
+        <pre id="json"></pre>
+      </div>
+      <details class="example"><summary>Use this request in JavaScript</summary>
+        <p id="how"></p><pre id="code"></pre>
+      </details>
+    </section>
+    <section id="events" hidden>
+      <h1>Events</h1>
+      <p>Follow one table’s authorized changes. Pause, edit an existing page in Pages, then resume to catch up.</p>
+      <div id="eventsHelp" class="callout">Sign in with Cognito to choose a table. This viewer requests read access only.</div>
+      <div id="watcher" hidden>
+        <div class="actions">
+          <label>Table<select id="streamTable"></select></label>
+          <label>After cursor<input id="after" inputmode="numeric" autocomplete="off" value="0"></label>
+          <button class="primary" id="watch">Watch</button>
+          <button id="reset">Reset</button>
+        </div>
+        <div class="endpoint"><strong>GET</strong><code id="endpoint"></code></div>
+        <div class="output">
+          <div class="result"><strong id="watchStatus" role="status">Paused</strong><span id="count">0 changes</span><span id="next"></span></div>
+          <div id="list"></div>
+        </div>
+        <p class="hint">Newest first · Last 200 in this tab · Select an event for its JSON. A cell version changes on approval. The cursor can also advance for a private submission.</p>
+      </div>
+    </section>
+    <section id="signals" hidden>
+      <h1>Signals</h1>
+      <p>On a host with shared signals, append <code>/signals</code> to a saved cell’s path in Requests. This shows current markers from other readers. The example below stays in this tab.</p>
+      <p>Try a cursor that disappears after four seconds. This local experiment uses a fixed sentence and two panels in this tab.</p>
+      <div class="callout" id="signalHelp">Sign in with Cognito to try the sample. No live page or collaborator is involved.</div>
+      <div id="experiment" hidden>
+        <div class="output">
+          <div class="result"><strong>Sender</strong><span>Fixed sample</span></div>
+          <div class="pad"><label for="caret">Click in the sentence or use the arrow keys.</label><input id="caret" readonly spellcheck="false" autocomplete="off"></div>
+          <div class="result"><strong>Receiver</strong><span id="ttl" role="status">Waiting</span></div>
+          <div class="pad"><div id="echo"></div><progress value="0" max="4000" id="meter" aria-label="Time remaining"></progress></div>
+        </div>
+        <p class="hint">Only a position crosses a MessageChannel. Nothing goes to the host or into history. Reloading this tab discards the signal.</p>
+      </div>
+    </section>
+  </main>
+</div>
+</body>
+</html>

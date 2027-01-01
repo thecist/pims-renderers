@@ -1,6 +1,7 @@
 import { changedTags, describeEdit, duration, formatTime, tagValue, timeChanges, timeParts, timeStep, valueLabel, whole } from './values.js';
 
-export const typeName = editor => editor==='duration' ? 'Duration' : 'Tags';
+import {advancedControl,initial,options} from './advanced.js';
+export const typeName = editor => ({duration:'Duration',milliseconds:'Duration · milliseconds',string:'String', 'tag-set':'Tags'})[editor];
 
 export function node(tag, text, style) {
   const element = document.createElement(tag);
@@ -62,7 +63,8 @@ export function displayValue(editor, state) {
 
 // The model belongs to the draft, not to the DOM. Redrawing a cell or
 // submitting a different revision must leave partially entered work intact.
-export function draftModel(editor, state, restored) {
+export function draftModel(editor, state, restored, graphemes = false) {
+  if (editor==='string'||editor==='milliseconds') return initial(editor,state,restored,graphemes);
   if (!state.present) {
     if (editor==='duration') return restored ? timeParts(restored.seconds) : {};
     return {tags:restored ?? [],empty:restored?.length===0};
@@ -335,6 +337,7 @@ export function valueControl(editor, field, draft, suggestions, ordered = false)
   const changed = () => { if (draft) draft.dirty = true; };
   const base = draft?.state.present ? draft.state.value : undefined;
   const name = (draft?'':'New ')+field.name;
+  if (editor==='string'||editor==='milliseconds') return advancedControl(editor,name,model,field,base,changed);
   if (editor==='tag-set') {
     // Only an empty set can satisfy these limits. Display that value explicitly.
     if (!draft && field.typeRef.required && (settings.maxTags===0 || settings.allowedTags?.length===0)) {
@@ -352,9 +355,10 @@ export function valueControl(editor, field, draft, suggestions, ordered = false)
   return {element:clock(name,model,changed), read:()=>duration(model,settings)};
 }
 
-export function fieldSettings(root, editor) {
+export function fieldSettings(root, editor, graphemes = false) {
   root.replaceChildren();
   if (!editor) return;
+  if (editor==='string'||editor==='milliseconds') return options(root,editor,graphemes);
   const auto = check('Combine compatible changes automatically',true);
   const limit = node('div',undefined,'limit');
   let limits;
@@ -388,8 +392,13 @@ export function fieldSettings(root, editor) {
   return () => ({...limits(),...(!auto.input.checked ? {autoResolveConflicts:false} : {})});
 }
 
-export function fieldSummary(editor, {settings = {}, required, approval}) {
+export function fieldSummary(editor, {settings = {}, required, approval}, graphemes = false) {
   const parts = [typeName(editor),required?'Required':'Optional'];
+  const length=n=>n+(graphemes?' visible character':' code point')+(n===1?'':'s');
+  if (settings.minLength!==undefined) parts.push('Minimum '+length(settings.minLength));
+  if (settings.maxLength!==undefined) parts.push('Maximum '+length(settings.maxLength));
+  if (settings.useGraphemeClusters) parts.push('Grapheme clusters');
+  if (settings.strategy) parts.push(settings.strategy==='latestSubmission'?'Latest submitted target':'Require latest version');
   if (settings.maxSeconds!==undefined) parts.push('Up to '+formatTime(settings.maxSeconds));
   if (settings.maxTags!==undefined) parts.push('Up to '+settings.maxTags+' tags');
   if (settings.atomic) parts.push('Tag changes stay together');

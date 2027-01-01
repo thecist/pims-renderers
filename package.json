@@ -10,10 +10,13 @@
     "start": "node table/serve.js",
     "renderer": "node table/serve.js",
     "playground:build": "node playground/build.mjs",
-    "test:browser": "node --test table/editor.browser.js table/workflow.browser.js table/controls.browser.js table/sharing.browser.js",
+    "test:browser": "node --test --test-concurrency=1 table/editor.browser.js table/workflow.browser.js table/controls.browser.js table/sharing.browser.js test/session.browser.js test/managed-login.browser.js",
     "build": "node build.mjs",
-    "test": "node --test table/*.test.js playground/tests/*.test.mjs test/*.test.js",
-    "pages:windows": "npm run build && npm --prefix pages/windows run package"
+    "prestart": "npm run build",
+    "test:types": "tsc --noEmit --strict --module nodenext --target es2022 test/typed-record.ts",
+    "test": "node --test table/*.test.js playground/tests/*.test.mjs test/*.test.js explorer/core.test.mjs explorer/ui.test.mjs explorer/server.test.mjs",
+    "pages:windows": "npm run build && npm --prefix pages/windows run package",
+    "pretest": "npm run build"
   },
   "devDependencies": {
     "@codemirror/commands": "6.11.1",
@@ -23,8 +26,10 @@
     "@codemirror/view": "6.43.12",
     "@jitl/quickjs-ffi-types": "0.32.0",
     "@jitl/quickjs-wasmfile-release-sync": "0.32.0",
+    "@jsonforms/core": "3.9.0",
     "esbuild": "0.28.2",
     "playwright": "1.66.0",
-    "quickjs-emscripten-core": "0.32.0"
+    "quickjs-emscripten-core": "0.32.0",
+    "typescript": "7.1.2"
   }
 }

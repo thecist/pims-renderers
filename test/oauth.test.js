@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loginConfig } from '../common/config.js';
-import { createServer } from './renewal-fixture.js';
+import { createServer } from '../table/server.js';
 import { signInUrl, finishSignIn } from '../common/cognito.js';
 import { managedSession, nextRefreshToken } from '../common/oauth.js';
 
@@ -112,7 +112,7 @@ test('AUTH-11/12 managed flow uses only the chosen service and the same resource
   const login=await loginConfig(env,metadata());
   const calls=[];
   let result;
-  const server=createServer(login,[],{send:async (url,options)=>{
+  const server=createServer(login,[],[],{send:async (url,options)=>{
     calls.push({url,form:Object.fromEntries(options.body)});
     assert.equal(options.redirect,'error');
     return Response.json(result);
@@ -125,11 +125,16 @@ test('AUTH-11/12 managed flow uses only the chosen service and the same resource
     method:'POST',headers:{origin,cookie,'content-type':'application/json'},body:JSON.stringify(data)});
   result=token;
   assert.equal((await post({...start,scope:'arbitrary'})).status,400);
+  assert.equal((await post({...start,scope:'deliver:job'})).status,400);
   assert.equal(calls.length,0);
   const once=await post(start);
   assert.equal(once.status,200);
   assert.equal(once.headers.has('set-cookie'),false);
   assert.deepEqual(await once.json(),{...token,scope});
+  const consoleScope='read:view write:view manage:grants run:action configure:action subscribe:view configure:delivery';
+  const toolSession=await post({...start,scope:consoleScope});
+  assert.equal(toolSession.status,200);
+  assert.equal((await toolSession.json()).scope,consoleScope);
   assert.deepEqual(calls[0],{url:service.token_endpoint,form:{grant_type:'authorization_code',
     code:'once',code_verifier:start.verifier,redirect_uri:origin+'/',client_id:'client',resource:host}});
   result={...token,scope:'read:view',refresh_token:'secret',id_token:'ignored'};

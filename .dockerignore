@@ -3,4 +3,11 @@
 !table/*.js
 !table/*.html
 !table/*.css
+!common/
+!common/*.js
+!common/licenses.txt
+!sticky/
+!sticky/*
+!pages/
+!pages/*
 table/*.test.js

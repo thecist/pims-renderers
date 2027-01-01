@@ -4,6 +4,13 @@ services:
     build: .
     environment:
       - PIMS_RENDERER_EDITORS
+      - PIMS_AUTH_HOST
+      - PIMS_AUTH_CLIENT_ID
+      - PIMS_AUTH_SERVER
+      - PIMS_AUTH_DISCOVER
+      - PIMS_OIDC_ISSUER
+      - PIMS_RENEW_IDLE_SECONDS
+      - PIMS_RENEW_MAX_SECONDS
       - PIMS_COGNITO_HOST
       - PIMS_COGNITO_POOL_ID
       - PIMS_COGNITO_CLIENT_ID

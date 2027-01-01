@@ -22,6 +22,10 @@ npm run renderer
 
 This starts a static file server using Node's built-in modules. Keep the terminal open while using it. Choose one startup method per port.
 
+## Direct and managed login
+
+See the [OAuth guide](../oauth-login.md) for direct OpenID Connect, external services that return scoped PIMS sessions, and optional metadata discovery. The next section describes the existing Cognito route.
+
 ## Cognito managed login
 
 Use a dedicated public app client for the PIMS host. Configure the Cognito domain with managed login and enable the authorization code grant with the `openid` scope. Register exactly `http://127.0.0.1:4174/` for both the callback and sign-out URLs. Use HTTPS beyond loopback. The host must trust this pool, validate `token_use=id` and expect this app client ID as its audience.
@@ -46,17 +50,34 @@ node --env-file=.env.cognito table/serve.js
 
 Open [the configured renderer](http://127.0.0.1:4174/) and choose **Sign in with Cognito**. The window returns to PIMS after sign-in. Expand your username to see your subject ID for sharing. Use **Sign out** before changing accounts. It requests termination of the current PIMS session and sends the browser through Cognito logout. Closing the tab alone leaves the server session valid until expiry.
 
-The renderer reads only public settings from its own `/auth.json`. It binds the PKCE verifier, state and nonce to the tab, callback, client, issuer, domain and PIMS destination for up to ten minutes. It requests a fresh sign-in each time. The host verifies the ID token at `POST /v1/token`. Only the short-lived PIMS bearer is used for table requests. The renderer keeps it in memory and discards the provider tokens. No automatic refresh is enabled.
+The renderer reads public settings from its own `/auth.json`. A sign-in binds the PKCE verifier, state and nonce to this tab, callback, client, issuer, domain and PIMS host for ten minutes. An explicit sign-in prompts for login. The renderer server redeems the code at the configured domain. PIMS verifies the ID token at `POST /v1/token`. The browser never receives the provider refresh token in this managed flow.
+
+Reloading the same renderer in the same tab checks the saved PIMS session with a fresh read. It preserves the original deadline. The tab encrypts the PIMS bearer, account label, subject, deadline and optional renewal selector in session storage, bound to the renderer, host, issuer, domain, client and requested scope. IndexedDB stores only a non-exportable Web Crypto key. Serve only trusted code on this origin. If storage is unavailable, sign-in continues in memory. Manual connections stay in memory.
+
+### Active session renewal
+
+Console, Pages and Sticky share the same client logic. When you interact with the renderer, it can renew in the last minute of the session. It sends the [refresh grant](https://docs.aws.amazon.com/cognito/latest/developerguide/token-endpoint.html) through its own server, then exchanges a fresh ID token for a new PIMS session with the same account and scope. It requests termination of the old bearer. No write is repeated. A sharing request still belongs to its initiating session. Console pauses renewal while waiting for independent approval. Background polling and reloads alone do not count as activity.
+
+The renderer server uses process memory for provider refresh tokens, accepts rotation and keeps each login separate. A tab-local selector and path-specific HttpOnly, SameSite=Strict cookie are both required. Use HTTPS with the original Host header beyond loopback. Allow outbound HTTPS to the configured Cognito domain. Keep requests on the same server process. Restarting it ends renewal and leaves any existing PIMS session subject to its original deadline.
+
+| Optional renderer environment setting | Default | Effect |
+| --- | ---: | --- |
+| `PIMS_RENEW_IDLE_SECONDS` | 600 | Stop renewal after ten minutes without interaction. |
+| `PIMS_RENEW_MAX_SECONDS` | 3600 | Stop renewal one hour after sign-in, even if tokens rotate. |
+
+Use positive integer seconds up to one year. The provider can stop renewal sooner. These limits govern obtaining another session. The current PIMS bearer may remain valid for up to 15 minutes. Enable token revocation in the Cognito app client for [provider sign-out](https://docs.aws.amazon.com/cognito/latest/developerguide/revocation-endpoint.html). Signing out drops local state, requests deletion of the PIMS session and revocation of the provider token, and opens managed logout. Network failures can prevent remote confirmation. Closing the tab alone leaves server state until timeout.
+
+If renewal is unavailable, the current PIMS session still works until expiry or rejection. A host 401 clears the saved login. A resource-level denial does not sign you out. Copy unsent text before leaving or reloading an expired editor. A fresh login cannot inherit a prior approval. Static clients without the renderer service can still sign in with PKCE and discard provider credentials.
 
 ## Review a typed cell
 
-Sign in with Cognito. As the owner, open **New field** and choose **Duration** or **Tags**. Each new field needs a verified type that this renderer supports. An empty catalog disables creation. You can set a limit, restrict tags to a list and choose when to require approval. Add required fields before creating any rows.
+Sign in with Cognito. As the owner, open **New field** and choose an installed **String**, **Duration** or **Tags** release. An empty catalog disables creation. Configure length, time or membership limits and when to require approval. Add required fields before creating any rows.
 
-The [3.0.0 packages](https://github.com/thecist/pims-types/releases/tag/v3.0.0) use the same type API as 2.0.0 but need separate editor support. If only those releases are installed, this table shows read-only placeholders for their fields and disables **Add field**. Use a compatible API client for String values and review. Keep the exact packages for older fields installed.
+Console recognizes the [3.0.0 releases](https://github.com/thecist/pims-types/releases/tag/v3.0.0) by exact pin. Draft String changes by typing. **Use empty string** distinguishes a deliberate blank from omission. For Duration 3 enter whole milliseconds, then choose Set or Adjust by for edits. TagSet 3 uses the ordered tag editor. Keep exact earlier packages installed for older fields.
 
 ### Resolution lists in development
 
-An exact registered editor pin and an installation with `mergeFormat: "pims.resolutions.v1"` enable the additional approval presets. The owner can allow automatic return explicitly. The default still covers only a full Apply. Unrecognized releases remain read-only.
+An exact registered editor pin and an installation with `mergeFormat: "pims.resolutions.v1"` enable the additional approval presets. The owner can allow automatic return explicitly. The default still covers only a full Apply. Shared operations alone grant no approval presets.
 
 In **History and review**, a type selection awaiting approval differs from a type that left the decision open. Reviewers can resolve a pending revision only through an offered option, even if the type offers just one Return. Generic keep, accept-proposal and return buttons are unavailable for lists. Reject and Withdraw close the revision without changing the cell. If a cell was cleared and filled again, the host can request a fresh revision instead of merging across the gap. The client sends the choice ID with the reviewed revision and head. Editing an option requires a separate proposal. A Return keeps the version unchanged. A Partial commits only the safe changes. To continue, choose **Revise locally**. The draft restores the original outstanding operations. If a returned tag no longer fits, use **Undo last tag edit**, free a slot, then add the tag again. Review the new revision before submitting.
 
@@ -101,7 +122,7 @@ Closing the new tab leaves the request pending. **Stop waiting** stops this rend
 
 If another revision arrives or the proposal closes while you are drafting, the editor preserves your work and offers **Use draft for a new proposal**. Nothing is submitted automatically. During delivery you can keep typing. Discard and other cell actions wait for the response.
 
-The renderer recognizes the exact signed Duration and TagSet 2.0.0 pins in [editors.js](editors.js) and any additional builds of those editors approved by the operator. The binding must include settings, a required flag and an approval policy. All four pin components and the verified catalog entry must agree. An unfamiliar type displays a read-only placeholder. Its raw value, settings and edit panel stay hidden. An unknown optional field is omitted on row creation. A required one blocks creation. A supported sibling field remains usable.
+The renderer recognizes String, Duration and TagSet 3.0.0, Duration and TagSet 2.0.0 and approved additional builds of the two older editors. See [editors.js](editors.js). The binding must include settings, a required flag and an approval policy. All four pin components and the verified catalog entry must agree. A renderer that recognizes an exact operation on an unfamiliar release can display and edit an existing compatible value through [the shared operation form](operations.js). It offers no raw writes or type-specific settings. Configure `PIMS_RENDERER_OPERATIONS` with independently reviewed IDs, kinds and signed digests as described in [Input standards](../README.md#input-standards). Without an applicable adapter or operation the field stays read-only. An unknown optional field is omitted on row creation. A required one blocks creation. A supported sibling field remains usable.
 
 To test an independently reviewed build of these same editors, the renderer operator can set `PIMS_RENDERER_EDITORS` to a JSON array. Each element must include `editor` (`duration` or `tag-set`), `id`, `version`, `digest` and `manifestDigest` from a trusted pin. These are public settings. Do not derive them from an unfamiliar host's catalog. This setting cannot change any stored binding or host permission.
 

@@ -29,6 +29,7 @@ test('owner workflow with independent cell and session responses', async t => {
       const path = new URL(request.url()).pathname;
       const send = json => route.fulfill({json});
       if (path === '/v1/token') return send({access_token:'isolated',expires_in:900});
+      if (request.method() === 'POST' && expire === 'reject') return route.fulfill({status:401,json:{}});
       if (request.method() === 'POST') {
         writes.push(request.postDataJSON());
         return send({});
@@ -225,6 +226,17 @@ test('owner workflow with independent cell and session responses', async t => {
     await page.getByText('Revision submitted for review.',{exact:true}).waitFor();
     assert.equal(writes.length,1);
     assert.equal(await input.inputValue(),'2');
+  });
+
+  await t.test('AUTH-11 / REVIEW-03 a rejected session preserves unsent Console input',async t=>{
+    const {page,button,input,writes}=await fixture(t,[],'reject');
+    await input.fill('1');
+    await button('Queue revision').click();
+    await input.fill('2');
+    await button('Submit queued revision').click();
+    await page.locator('#status').filter({hasText:'Please sign in again'}).waitFor();
+    assert.equal(await input.inputValue(),'2');
+    assert.equal(writes.length,0);
   });
 
   for (const action of ['submit','approve']) {
